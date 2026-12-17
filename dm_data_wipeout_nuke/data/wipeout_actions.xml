@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <!--
+        Menu -> action_wipeout_open (preview) -> Start -> action_wipeout_start -> action_wipeout_execute, called again
+        by the browser through chained notifications until all steps are done; then the module uninstalls itself.
+        Each round is one ~10 s transaction, under the Odoo Online request time limit; progress is stored.
+        No cron: Odoo refuses to uninstall a module while a scheduled action is running.
+    -->
+
+    <record id="action_wipeout_execute" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: run / continue</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# The round after the last step only uninstalls (the uninstall commits its own transaction).
+# Notes and refused records also go to log() (ir.logging, separate connection): the status record is deleted
+# on uninstall.
+# Users whose language is Indonesian get the Indonesian text.
+indonesian = (env.context.get('lang') or '').startswith('id')
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_db']()
+S = tools['status']()
+BUDGET_SECONDS = 10
+# Step code = suffix of the XML ID action_wipeout_step_<code>.
+STEP = [
+    ('lock_date', 'Accounting lock dates cleared'),
+    ('wizard', 'Temporary wizard data deleted'),
+    ('message', 'Chatter history, notes, activities, postal letters & Discuss deleted'),
+    ('pos', 'POS orders & sessions, DM Transaction Seal records deleted'),
+    ('expense', 'Expenses deleted'),
+    ('journal_delta', 'Exchange difference & cash basis entries deleted'),
+    ('payment', 'Customer & vendor payments (with their entries) deleted'),
+    ('journal', 'Other journal entries, e-Faktur documents & bank statements deleted'),
+    ('sales', 'Quotations & sales orders deleted'),
+    ('purchase', 'RFQs & purchase orders deleted'),
+    ('stock', 'Transfers, stock moves & stock quantities deleted'),
+    ('manufacturing', 'Manufacturing orders, repairs, landed costs & blanket orders deleted'),
+    ('document', 'Documents files & Sign requests deleted'),
+    ('media', 'CRM leads, calendar events, tasks & To-dos, shifts, survey answers, Knowledge articles, loyalty cards, '
+              'event registrations, applicants, wishlists & timesheets deleted'),
+    ('product', 'Products deleted (0.5% kept + those still in use)'),
+    ('contact', 'Contacts deleted (5% kept + those still in use)'),
+    ('attachment', 'Files in the chatter attachment box deleted'),
+    ('rand_contact', 'Remaining contacts anonymised'),
+    ('acct_bank', 'Bank account numbers replaced with dummies'),
+    ('user', 'Users replaced with dummies'),
+    ('employee', 'Employees replaced with dummies'),
+    ('company', 'Company data, receipt headers & document letterheads replaced with dummies'),
+    ('restore', 'Automation rules re-enabled'),
+    ('stock_rand', 'Random stock 0-100 filled per warehouse'),
+    ('message', 'History created during the process swept'),
+    ('admin', 'Uploader made administrator'),
+    ('listing_inspect', 'Manual check list built'),
+]
+# Automation rules must stay paused until the restore step.
+STAGE_RESTORE = [code for code, title in STEP].index('restore')
+
+if not S.x_running:
+    action = tools['notification'](("Proses belum dimulai: buka menu Pengaturan > DM Data Wipeout (NUKE) lalu tekan Mulai." if indonesian else 'The process has not started: open the menu Settings > DM Data Wipeout (NUKE) '
+                                'and press Start.'), cont=False, kind='warning')
+elif S.x_stage >= len(STEP):
+    summary = (S.x_memo or '').replace('\n', ' | ')
+    addon = env['ir.module.module'].search([('name', '=', tools['MODULE']), ('state', '=', 'installed')])
+    try:
+        addon.button_immediate_uninstall()
+        action = tools['notification'](("SELESAI, modul sudah mencopot dirinya sendiri. Muat ulang halaman (F5). Catatan lengkap: Pengaturan > Teknis > Struktur Database > Logging (mode pengembang). Ringkasan: " if indonesian else 'DONE, the module has uninstalled itself. Reload the page (F5). Full '
+                                    'notes: Settings > Technical > Database Structure > Logging (developer mode). '
+                                    'Summary: ') + summary,
+                                    cont=False, kind='success', sticky=True)
+    except UserError as e:
+        pending = env['ir.module.module'].search([('state', 'in', ('to install', 'to upgrade', 'to remove'))])
+        if pending:
+            # Odoo refuses to uninstall while any module is pending, and that state never clears by itself.
+            action = tools['notification'](
+                ("Semua langkah selesai, tetapi modul ini belum bisa mencopot dirinya sendiri karena operasi modul lain tertunda: %s. Buka Aplikasi, menu roda gigi > \"Reset Updating States\" (\"Reset Status yang Sedang Update\"), lalu buka menu Pengaturan > DM Data Wipeout (NUKE) lagi dan tekan Lanjutkan. Ringkasan: %s" if indonesian else 'All steps are finished, but this module cannot uninstall itself yet because other module operations '
+                'are pending: %s. Open Apps, gear menu > "Reset Updating States", then open the menu '
+                'Settings > DM Data Wipeout (NUKE) again and press Continue. Summary: %s')
+                % (', '.join(['%s (%s)' % (m.name, m.state) for m in pending]), summary),
+                cont=False, kind='warning', sticky=True)
+        else:
+            # E.g. a scheduled action is running: wait, try again.
+            time.sleep(5)
+            action = tools['notification'](("Menunggu untuk mencopot modul: %s" if indonesian else 'Waiting to uninstall the module: %s') % e, kind='warning')
+else:
+    start = time.time()
+    while S.x_stage < len(STEP) and time.time() - start < BUDGET_SECONDS:
+        if S.x_stage < STAGE_RESTORE:
+            paused = tools['pause_automation']()
+            if paused:
+                tools['write_log']('  %s automation rules became active again mid-process, paused again.' % paused)
+        code, title = STEP[S.x_stage]
+        result = env.ref('dm_data_wipeout_nuke.action_wipeout_step_' + code).run()
+        count = S.x_amount + result['amount']
+        if result['done']:
+            tools['write_log']('%s. %s (%s records)' % (S.x_stage + 1, title, count))
+            if (S.x_rejected or '-') != '-':
+                # x_rejected is emptied for the next step: its full list is only kept in the log.
+                log('Step %s. %s: records not deleted (refused by Odoo / another module, or still in use), '
+                    'model=id,id;...: %s' % (S.x_stage + 1, title, S.x_rejected), level='warning')
+            S.write({'x_stage': S.x_stage + 1, 'x_position': 0, 'x_amount': 0, 'x_rejected': '-'})
+            if S.x_stage == len(STEP):
+                error = tools['cron_automation_revert']()
+                if error:
+                    tools['write_log']('  The automation rules scheduled action could not be set back to its original '
+                                  'state (%s). Set it by hand in Settings > Technical > Automation > Scheduled '
+                                  'Actions (developer mode).' % error[:200])
+                log('Process notes:\n' + (S.x_memo or ''))
+        else:
+            S.write({'x_amount': count})
+    if S.x_stage < len(STEP):
+        message = ("Langkah %s dari %s: %s (%s record sejauh ini). Biarkan tab ini terbuka." if indonesian else 'Step %s of %s: %s (%s records so far). Keep this tab open.') % (
+            S.x_stage + 1, len(STEP), STEP[S.x_stage][1], S.x_amount)
+    else:
+        message = ("Semua langkah selesai. Mencopot modul..." if indonesian else 'All steps done. Uninstalling the module...')
+    action = tools['notification'](message)
+]]></field>
+    </record>
+
+    <record id="action_wipeout_start" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: start</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Pauses ALL active automation rules: custom rules could refuse the deletion or run along.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_db']()
+S = tools['status']()
+if not S.x_running:
+    seed = int(time.time() * 1000) % 2147483647 or 1
+    state = tools['rand_start'](seed)
+    product = env['product.template'].search([]).ids if tools['exists_model']('product.template') else []
+    sample_product = tools['rand_sequence'](state, product)[:tools['amount_sample'](len(product), 5)]
+    always = set(env['res.company'].with_context(active_test=False).search([]).partner_id.ids)
+    always |= set(env['res.users'].with_context(active_test=False).search([]).partner_id.ids)
+    contact = [i for i in env['res.partner'].search([]).ids if i not in always]
+    sample_contact = tools['rand_sequence'](state, contact)[:tools['amount_sample'](len(contact), 50)]
+    # Record the automation cron state BEFORE pausing (pausing switches it off) so cron_automation_revert can restore it.
+    cron = env.ref('base_automation.ir_cron_data_base_automation_check', False)
+    S.write({'x_automation': '-', 'x_cron_active': bool(cron and cron.active)})
+    paused = tools['pause_automation']()
+    S.write({
+        'x_running': True, 'x_stage': 0, 'x_position': 0, 'x_amount': 0, 'x_seed': seed,
+        'x_start': datetime.datetime.now(), 'x_rejected': '-',
+        'x_save_product': tools['ids_to_text'](sample_product),
+        'x_save_contact': tools['ids_to_text'](sample_contact),
+        'x_memo': 'Started by %s. Random sample: %s of %s products, %s of %s contacts. %s automation rules paused.'
+                     % (env.user.login, len(sample_product), len(product), len(sample_contact), len(contact), paused),
+    })
+action = {'type': 'ir.actions.server', 'id': env.ref('dm_data_wipeout_nuke.action_wipeout_execute').id}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_open" model="ir.actions.server">
+        <field name="name">DM Data Wipeout (NUKE)</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Users whose language is Indonesian get the Indonesian text.
+indonesian = (env.context.get('lang') or '').startswith('id')
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+S = tools['status']()
+found = tools['exists_model']
+icp = env['ir.config_parameter']
+
+
+def compute(name_model, domain):
+    if not found(name_model):
+        return 0
+    return env[name_model].with_context(active_test=False).search_count(domain)
+
+
+# saas-19.1: get_param removed (replaced by get_str etc.), so read through search.
+def parameter(key):
+    return icp.search([('key', '=', key)], limit=1).value or ''
+
+
+address = parameter('web.base.url')
+neutral = parameter('database.is_neutralized').lower() in ('1', 'true')
+safe = 'test' in address.lower() and neutral
+part = [("<p><b>Database:</b> %s, dinetralkan: %s, %s</p>" if indonesian else '<p><b>Database:</b> %s, neutralized: %s, %s</p>') % (
+    address, 'yes' if neutral else ("TIDAK" if indonesian else 'NO'),
+    ("boleh diproses." if indonesian else 'may be processed.') if safe else ("<b>BUKAN database uji: proses ditolak. Copot modul ini.</b>" if indonesian else '<b>NOT a test database: the process is refused. Uninstall this module.</b>'))]
+if S.x_running:
+    part.append(("<p><b>Sedang berjalan</b> (langkah %s). Tekan <b>Lanjutkan</b> bila notifikasi kemajuan berhenti muncul. Catatan proses ada di bawah.</p>" if indonesian else '<p><b>Running</b> (step %s). Press <b>Continue</b> when the progress notifications '
+                  'stop appearing. The process notes are below.</p>') % (S.x_stage + 1))
+else:
+    product = compute('product.template', [('active', '=', True)])
+    contact = compute('res.partner', [('active', '=', True)])
+    removed = [
+        (("Pesan chatter, catatan, log perubahan & Diskusi" if indonesian else 'Chatter messages, notes, change logs & Discuss'), compute('mail.message', [])),
+        (("Aktivitas terjadwal" if indonesian else 'Scheduled activities'), compute('mail.activity', [])),
+        (("Surat pos (Snailmail)" if indonesian else 'Postal letters (Snailmail)'), compute('snailmail.letter', [])),
+        (("Order POS" if indonesian else 'POS orders'), compute('pos.order', [])),
+        (("Catatan Segel Transaksi (dm_transaction_seal)" if indonesian else 'DM Transaction Seal records (dm_transaction_seal)'), compute('x_dm_seal_memo', [])),
+        (("Pengeluaran" if indonesian else 'Expenses'), compute('hr.expense', [])),
+        (("Jurnal (faktur, tagihan, nota kredit, entri, mutasi bank)" if indonesian else 'Journal entries (invoices, bills, credit notes, entries, bank statements)'), compute('account.move', [])),
+        (("Dokumen e-Faktur (Coretax)" if indonesian else 'e-Faktur documents (Coretax)'), compute('l10n_id_efaktur_coretax.document', [])),
+        (("Pembayaran pelanggan & vendor" if indonesian else 'Customer & vendor payments'), compute('account.payment', [])),
+        (("Penawaran & sales order" if indonesian else 'Quotations & sales orders'), compute('sale.order', [])),
+        (("RFQ & purchase order" if indonesian else 'RFQs & purchase orders'), compute('purchase.order', [])),
+        (("Pengiriman, penerimaan & transfer internal" if indonesian else 'Deliveries, receipts & internal transfers'), compute('stock.picking', [])),
+        (("Gerakan stok" if indonesian else 'Stock moves'), compute('stock.move', [])),
+        (("Order produksi & order pembongkaran (Manufaktur)" if indonesian else 'Manufacturing & unbuild orders (Manufacturing)'), compute('mrp.production', []) + compute('mrp.unbuild', [])),
+        (("Order perbaikan" if indonesian else 'Repair orders'), compute('repair.order', [])),
+        (("Biaya pendaratan (Landed Costs)" if indonesian else 'Landed costs'), compute('stock.landed.cost', [])),
+        (("Blanket order (Purchase Agreements)" if indonesian else 'Blanket orders (Purchase Agreements)'), compute('purchase.requisition', [('requisition_type', '=', 'blanket_order')])
+            if tools['exists_field']('purchase.requisition', 'requisition_type') else 0),
+        (("Berkas Dokumen" if indonesian else 'Documents files'), compute('documents.document', [('type', '!=', 'folder')])
+            if tools['exists_field']('documents.document', 'type') else compute('documents.document', [])),
+        (("Permintaan Sign" if indonesian else 'Sign requests'), compute('sign.request', [])),
+        (("Lead & peluang CRM" if indonesian else 'CRM leads & opportunities'), compute('crm.lead', [])),
+        (("Acara kalender & booking Appointment" if indonesian else 'Calendar events & Appointment bookings'), compute('calendar.event', [])),
+        (("Tugas Project & To-do" if indonesian else 'Project tasks & To-dos'), compute('project.task', [])),
+        (("Shift Perencanaan" if indonesian else 'Planning shifts'), compute('planning.slot', [])),
+        (("Jawaban survei" if indonesian else 'Survey answers'), compute('survey.user_input', [])),
+        (("Artikel Pengetahuan" if indonesian else 'Knowledge articles'), compute('knowledge.article', [('id', 'not in', tools['ids_default']('knowledge.article'))])),
+        (("Kartu/token pembayaran tersimpan" if indonesian else 'Saved payment cards/tokens'), compute('payment.token', [])),
+        (("Rating & ulasan pelanggan" if indonesian else 'Customer ratings & reviews'), compute('rating.rating', [])),
+        (("Kartu loyalti, kupon, gift card & eWallet pelanggan" if indonesian else 'Customer loyalty cards, coupons, gift cards & eWallets'), compute('loyalty.card', [])),
+        (("Pendaftaran acara (Events)" if indonesian else 'Event registrations'), compute('event.registration', [])),
+        (("Pelamar (Recruitment)" if indonesian else 'Applicants (Recruitment)'), compute('hr.applicant', [])),
+        (("Wishlist toko online" if indonesian else 'eCommerce wishlists'), compute('product.wishlist', [])),
+        (("Timesheet & entri analitik tanpa jurnal" if indonesian else 'Timesheets & analytic entries without a journal entry'), compute('account.analytic.line', [('move_line_id', '=', False)])
+            if tools['exists_field']('account.analytic.line', 'move_line_id') else compute('account.analytic.line', [])),
+        (("Log Perubahan Gudang Tipe Operasi (dm_operation_type_warehouse_audit)" if indonesian else 'Operation Type Warehouse Change Log (dm_operation_type_warehouse_audit)'), compute('x_dw_wh_audit', [])),
+        (("Hasil pindai Audit Gudang Tipe Operasi (dm_operation_type_warehouse_audit)" if indonesian else 'Operation Type Warehouse Audit scan results (dm_operation_type_warehouse_audit)'), compute('x_dw_wh_candidate', [])),
+        (("Kunci API user" if indonesian else 'User API keys'), compute('res.users.apikeys', [])),
+    ]
+    items = ''.join(['<li>%s: %s</li>' % (title, count) for title, count in removed if count])
+    part.append(("<p><b>Dihapus semua:</b></p><ul>%s</ul>" if indonesian else '<p><b>Deleted entirely:</b></p><ul>%s</ul>') % (items or ("<li>(tidak ada)</li>" if indonesian else '<li>(none)</li>')))
+    part.append(
+        ("<p><b>Produk:</b> %s templat aktif; disimpan %s acak (0,5%%) + produk bawaan aplikasi (mis. kategori pengeluaran, tip POS) + yang masih dipakai data lain (aplikasi lain, modul kustom, pengaturan). Sisanya dihapus, termasuk yang diarsipkan, beserta Bill of Materials-nya dan data yang ikut terhapus bersamanya (mis. indeks dan daftar harga per lokasi modul kustom). Stok produk tersisa diisi acak 0-100 di setiap gudang setelah aturan otomatis aktif lagi, jadi modul lain (mis. daftar gudang produk) ikut mencatatnya.</p><p><b>Kontak:</b> %s aktif; disimpan %s acak (5%%) + kontak perusahaan, user, karyawan, dan yang masih dipakai data lain. Semua kontak tersisa disamarkan (nama, alamat, telepon, email, NIK, NIB, jabatan, situs, catatan, foto; NPWP diganti NPWP dummy, centang PKP tetap); kode pelanggan (Referensi) tetap.</p><p><b>User</b> (%s): nama & tanda tangan dummy; email, login, dan kata sandi \"0\" (2FA, kewajiban 2FA, passkey, kunci API, login Odoo.com, dan log perangkat login dilepas / dihapus) kecuali user pengunggah modul. <b>Karyawan</b> (%s): nama dummy, gaji dummy, foto & data pribadi (dokumen identitas, PIN, data keluarga, catatan) dikosongkan. <b>Rekening bank</b> (%s): nomor dummy, nama pemegang dikosongkan. <b>Perusahaan</b>: nama tetap; NPWP, alamat, telepon dummy; data lain dikosongkan. Header struk POS dan kop dokumen diganti, footer struk & footer dokumen per gudang dikosongkan, logo dihapus.</p><p>%s aturan otomatis dijeda selama penghapusan dan penyamaran (juga yang aktif lagi di tengah proses), lalu diaktifkan lagi sebelum stok acak diisi. Setelah selesai, pengunggah dijadikan administrator semua aplikasi dan modul ini mencopot dirinya sendiri. Catatan proses, termasuk record yang tidak bisa dihapus beserta alasannya, tetap tersimpan sesudahnya di Pengaturan > Teknis > Struktur Database > Logging (mode pengembang).</p>" if indonesian else '<p><b>Products:</b> %s active templates; %s random ones kept (0.5%%) + products created by apps (e.g. expense '
+        'categories, POS tips) + those still used by other data (other apps, custom modules, configuration). '
+        'The rest is deleted, including archived ones, with their Bills of Materials and the data deleted along with '
+        'them (e.g. the index and per-location pricelists of custom modules). The remaining products get random stock '
+        '0-100 in every warehouse after the automation rules are on again, so other modules (e.g. the product '
+        'warehouse list) record it too.</p>'
+        '<p><b>Contacts:</b> %s active; %s random ones kept (5%%) + company contacts, users, employees, and those still '
+        'used by other data. All remaining contacts are anonymised (name, address, phone, email, NIK, NIB, job position, '
+        'website, notes, photo; Tax ID replaced by a dummy Tax ID, PKP tick kept); customer codes (Reference) are kept.</p>'
+        '<p><b>Users</b> (%s): dummy name & signature; email, login, and password "0" (2FA, 2FA enforcement, '
+        'passkeys, API keys, Odoo.com login, and login device logs removed) except the user who uploaded the '
+        'module. <b>Employees</b> (%s): dummy name, dummy salary, photo & personal data (ID documents, PIN, family '
+        'data, notes) emptied. <b>Bank accounts</b> (%s): dummy number, holder name '
+        'emptied. <b>Company</b>: name '
+        'kept; Tax ID, address, phone dummy; other data emptied. POS receipt headers and document letterheads are replaced, '
+        'receipt footers & per-warehouse document footers emptied, logo removed.</p>'
+        '<p>%s automation rules are paused during the deletion and anonymisation (also those that become active again '
+        'mid-process), then re-enabled before the random stock is filled. When done, the uploader '
+        'is made administrator of all apps and this module uninstalls itself. The process notes, including the '
+        'records that could not be deleted and why, stay afterwards in Settings > Technical > Database Structure > '
+        'Logging (developer mode).</p>')
+        % (product, tools['amount_sample'](product, 5), contact, tools['amount_sample'](contact, 50),
+           compute('res.users', []), compute('hr.employee', []), compute('res.partner.bank', []),
+           compute('base.automation', [('active', '=', True)])))
+    if tools['exists_field']('res.company', 'hard_lock_date'):
+        for c in env['res.company'].with_context(active_test=False).search([('hard_lock_date', '!=', False)]):
+            part.append(("<p><b>Perhatian:</b> %s punya Hard Lock Date %s; jurnal terposting sampai tanggal itu tidak bisa dihapus (aturan Odoo, tidak bisa dimatikan), jadi jurnal itu, pembayaran & sesi POS-nya, serta produk dan kontak yang dipakainya tetap ada.</p>" if indonesian else '<p><b>Warning:</b> %s has Hard Lock Date %s; posted entries up to that date cannot be '
+                          'deleted (an Odoo rule that cannot be switched off), so those entries, their payments & '
+                          'POS sessions, and the products and contacts they use stay.</p>') % (c.name, c.hard_lock_date))
+    part.append(("<p>Proses berjalan bertahap lewat browser: biarkan tab ini terbuka sampai muncul notifikasi SELESAI.</p>" if indonesian else '<p>The process runs step by step through the browser: keep this tab open until the '
+                  'DONE notification appears.</p>'))
+S.write({'x_summary': ''.join(part)})
+action = {
+    'type': 'ir.actions.act_window',
+    'name': 'DM Data Wipeout (NUKE)',
+    'res_model': 'x_dm_wipeout_status',
+    'res_id': S.id,
+    'views': [(env.ref('dm_data_wipeout_nuke.view_wipeout_status_form').id, 'form')],
+    'target': 'new',
+}
+]]></field>
+    </record>
+</odoo>

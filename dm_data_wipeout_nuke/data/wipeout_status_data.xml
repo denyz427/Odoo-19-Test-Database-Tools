@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <!-- The only status record. noupdate: a re-import does not reset a running process. -->
+    <data noupdate="1">
+        <record id="status_wipeout" model="x_dm_wipeout_status">
+            <field name="x_name">DM Data Wipeout (NUKE)</field>
+            <field name="x_stage">0</field>
+            <field name="x_position">0</field>
+        </record>
+    </data>
+</odoo>

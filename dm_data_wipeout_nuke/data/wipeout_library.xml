@@ -1,0 +1,387 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <!--
+        Shared library of data/wipeout_steps.xml and data/wipeout_actions.xml: run() returns the `action` dict below.
+        Trap: Odoo 19's safe_eval refuses closures (no LOAD_DEREF opcode), and in Python 3.10/3.11 a lambda or
+        comprehension inside a function is a nested function. There it may only use its own loop variables, its
+        outermost iterable and global names; write anything else as a plain loop.
+    -->
+    <record id="action_wipeout_library" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: shared library</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Odoo 19: ir.actions.server.run gives the caller's env, so record rules would hide data.
+# Every step uses this superuser env (tools['env']); env.user stays the real user.
+# Users whose language is Indonesian get the Indonesian text.
+indonesian = (env.context.get('lang') or '').startswith('id')
+env = env(su=True)
+MODULE = 'dm_data_wipeout_nuke'
+
+# Skips Odoo's "cannot be deleted" checks on documents: '_force_unlink' is the flag Odoo uses when uninstalling
+# an app; 'force_delete' lets accounting delete posted entries.
+CONTEXT_DOCUMENT = {'_force_unlink': True, 'force_delete': True, 'tracking_disable': True,
+                   'mail_notrack': True, 'active_test': False}
+# Master data and anonymisation: Odoo's checks still apply.
+CONTEXT_DATA = {'tracking_disable': True, 'mail_notrack': True, 'mail_create_nolog': True,
+                'active_test': False, 'no_vat_validation': True}
+
+# 16 digits not starting with 0: passes Odoo 19's NPWP validation, clearly fake.
+NPWP_DUMMY = '9999999999999999'
+SLIP_DUMMY = 'Jl. Contoh No. 1'
+CITY_DUMMY = 'Kota Contoh'
+ZIPCODE_DUMMY = '00000'
+PHONE_DUMMY = '021-0000000'
+NAME_FRONT = ['Adi', 'Agus', 'Andi', 'Ani', 'Bayu', 'Budi', 'Citra', 'Dedi', 'Dewa', 'Dian', 'Eka',
+              'Fajar', 'Fitri', 'Gita', 'Hadi', 'Hendra', 'Indah', 'Joko', 'Kartika', 'Lina', 'Maya',
+              'Nanda', 'Nur', 'Putri', 'Rina', 'Rudi', 'Sari', 'Sinta', 'Taufik', 'Tono', 'Wahyu',
+              'Wati', 'Yanto', 'Yuni']
+NAME_REAR = ['Saputra', 'Santoso', 'Wijaya', 'Pratama', 'Kusuma', 'Hidayat', 'Nugroho', 'Setiawan',
+                 'Wibowo', 'Susanto', 'Halim', 'Gunawan', 'Purnomo', 'Lestari', 'Rahayu', 'Siregar',
+                 'Harahap', 'Nasution', 'Tanjung', 'Hutapea', 'Sihombing', 'Situmorang', 'Permana',
+                 'Firmansyah', 'Ramadhan', 'Kurniawan', 'Hartono', 'Salim', 'Utomo', 'Wahyudi']
+
+# References from data OWNED by the deleted record (deleted with it): they do not protect it. See shielded().
+OWNED_TARGET = {
+    'res.partner.category.partner_ids',                            # contact tags
+    'res.partner.tag.partner_ids',                                 # website contact tags (website_customer)
+    'product.tag.product_template_ids', 'product.tag.product_product_ids',  # product tags
+    'product.public.category.product_tmpl_ids',                    # eCommerce categories (website_sale)
+    # suggested products: without these, every product a kept product suggests is kept too, in a chain
+    'product.template.optional_product_ids', 'product.template.pos_optional_product_ids',
+    'product.template.alternative_product_ids', 'product.template.accessory_product_ids',
+    'product.attribute.product_tmpl_ids',                          # variant attributes
+    'product.template.attribute.value.product_tmpl_id',
+    'product.template.attribute.value.ptav_product_variant_ids',
+    'product.supplierinfo.product_id',                             # vendor prices owned by its template
+    'product.value.product_id', 'product.value.lot_id',            # value history, deleted with the product
+    'product.product.stock_notification_partner_ids',              # stock alert subscriptions (website_sale_stock)
+    'stock.route.product_ids',                                     # routes on the product
+    'stock.lot.product_id',                                        # lots/serials, deleted first
+    'discuss.channel.rtc.session.partner_id',                      # Discuss call sessions (temporary)
+}
+# On any model these only point to chatter attachments.
+FIELD_CHATTER = {'message_main_attachment_id'}
+
+CACHE_FIELD = {}
+
+
+def status():
+    return env.ref(MODULE + '.status_wipeout')
+
+
+def inspect_db():
+    """UserError when this is not a test database (data/wipeout_guard.xml)."""
+    env.ref(MODULE + '.action_wipeout_inspect_db').run()
+
+
+def inspect_step():
+    """Steps can be called through the API without the button: refuse on a non-test database or before Start
+    (no kept sample chosen, no confirmation given)."""
+    inspect_db()
+    if not status().x_running:
+        raise UserError(("DM Data Wipeout belum dimulai: buka menu Pengaturan > DM Data Wipeout (NUKE) lalu tekan Mulai." if indonesian else "DM Data Wipeout has not started: open the menu Settings > DM Data Wipeout (NUKE) "
+                        "and press Start."))
+
+
+def uploader():
+    """The user who imported this module: their email, login, and password are not changed."""
+    return env['ir.module.module'].search([('name', '=', MODULE)], limit=1).create_uid
+
+
+def exists_model(name):
+    return name in env
+
+
+def exists_field(name_model, name_field):
+    key = name_model + '.' + name_field
+    if key not in CACHE_FIELD:
+        CACHE_FIELD[key] = bool(exists_model(name_model)
+                                  and env[name_model].fields_get([name_field], ['type']))
+    return CACHE_FIELD[key]
+
+
+def ids_default(name_model):
+    """IDs with an XML ID of an installed module: used by Odoo code, never deleted. Other XML IDs come from user
+    imports (__import__, __export__ or a self-made prefix in an import file) and are normal data."""
+    installed = env['ir.module.module'].search([('state', '=', 'installed')]).mapped('name')
+    return env['ir.model.data'].search([('model', '=', name_model),
+                                        ('module', 'in', installed)]).mapped('res_id')
+
+
+def ids_choice(name_model):
+    """IDs named by ('id', 'in' / '=', ...) in dm_access_control's x_dac_profile_choice domains: if deleted, that
+    profile's users could pick nothing in that field. Domains are read as dm_access_control reads them; an
+    unreadable one is skipped (that module refuses it too)."""
+    if not exists_field('x_dac_profile_choice', 'x_relation'):
+        return []
+    result = []
+    Filter = env['ir.filters']
+    for line in env['x_dac_profile_choice'].search([('x_relation', '=', name_model)]):
+        for text in (line.x_domain, line.x_domain_view):
+            if not text or text == '[]':
+                continue
+            try:
+                domain = Filter.new({'domain': text})._get_eval_domain()
+            except Exception:
+                continue
+            for d in domain:
+                if isinstance(d, (list, tuple)) and len(d) == 3 and d[0] == 'id' and d[1] in ('in', '='):
+                    value = d[2] if isinstance(d[2], (list, tuple)) else [d[2]]
+                    for v in value:
+                        if isinstance(v, int):
+                            result.append(v)
+    return result
+
+
+def ids_to_text(ids):
+    # '-' because an empty field reads as False; text_to_ids() ignores it.
+    return ','.join([str(i) for i in ids]) or '-'
+
+
+def text_to_ids(text):
+    return [int(x) for x in (text or '').split(',') if x.isdigit()]
+
+
+def rand_start(seed):
+    """Generator state: a 1-item list changed in place. safe_eval provides no random module."""
+    return [int(seed) % 18446744073709551616 or 1]
+
+
+def rand_int(state, limit):
+    """Random number 0..limit-1 (Knuth 64-bit LCG; good enough for test data, not for cryptography)."""
+    state[0] = (state[0] * 6364136223846793005 + 1442695040888963407) % 18446744073709551616
+    return (state[0] >> 33) % limit
+
+
+def rand_sequence(state, items):
+    """Fisher-Yates shuffle of `items` in place; returns it."""
+    i = len(items) - 1
+    while i > 0:
+        j = rand_int(state, i + 1)
+        items[i], items[j] = items[j], items[i]
+        i -= 1
+    return items
+
+
+def amount_sample(total, permil):
+    """permil/1000 of total, rounded up, at least 1 when total > 0."""
+    if total <= 0:
+        return 0
+    return max(1, (total * permil + 999) // 1000)
+
+
+def log_(text):
+    S = status()
+    S.write({'x_memo': ((S.x_memo or '') + '\n' + text).strip()})
+
+
+def rejected_take(name_model):
+    prefix = name_model + '='
+    for part in (status().x_rejected or '').split(';'):
+        if part.startswith(prefix):
+            return text_to_ids(part[len(prefix):])
+    return []
+
+
+def rejected_add(name_model, ids):
+    prefix = name_model + '='
+    merge = rejected_take(name_model) + list(ids)
+    part_other = []
+    for part in (status().x_rejected or '').split(';'):
+        if part and part != '-' and not part.startswith(prefix):
+            part_other.append(part)
+    part_other.append(prefix + ids_to_text(merge))
+    status().write({'x_rejected': ';'.join(part_other)})
+
+
+def temporary(e):
+    """Serialization conflict or locked row: the request must fail so Odoo retries it (service/model.py);
+    catching it would note deletable records as refused."""
+    if repr(e).split('(')[0] in ('LockError', 'ConcurrencyError'):
+        return True
+    try:
+        return e.pgcode in ('40001', '40P01', '55P03')
+    except Exception:
+        return False
+
+
+def attempt(func, *args):
+    """Run func(*args) in its own savepoint; returns '' or the refusal reason. Without the savepoint a database
+    error breaks the transaction and every round retries the same batch without end.
+    No `with`: Odoo 19's safe_eval refuses it. args exists because callers cannot use a closure."""
+    dot = env.cr.savepoint()
+    try:
+        func(*args)
+        dot.close(rollback=False)  # flush here: a refusal during the flush is caught too
+        return ''
+    except Exception as e:
+        if not dot.closed:
+            dot.close(rollback=True)
+        if temporary(e):
+            raise
+        return str(e) or repr(e)
+
+
+def delete(recs):
+    """Delete at once; if refused, one by one, skipping refused ones. Returns (count deleted, refused ids, first reason)."""
+    count = len(recs)
+    if not recs or not attempt(recs.unlink):
+        return count, [], ''
+    failed = []
+    reason = ''
+    for rec in recs.exists():
+        error = attempt(rec.unlink)
+        if error:
+            failed.append(rec.id)
+            if not reason:
+                reason = error
+    return count - len(failed), failed, reason
+
+
+def pause_automation():
+    """Pause active automation rules and add their ids to x_automation for the restore step. Called before every
+    deletion step too: rules can become active again mid-process. Returns the number paused."""
+    if not exists_model('base.automation'):
+        return 0
+    rule = env['base.automation'].search([('active', '=', True)])
+    if rule:
+        rule.write({'active': False})
+        S = status()
+        S.write({'x_automation': ids_to_text(sorted(set(text_to_ids(S.x_automation)) | set(rule.ids)))})
+    return len(rule)
+
+
+def cron_automation_revert():
+    """Set the automation cron back to x_cron_active; returns '' or the refusal reason.
+    base.automation._update_cron switches it on whenever a rule's active state changes, even on a neutralized
+    database: production time-based rules would then run on the test database."""
+    cron = env.ref('base_automation.ir_cron_data_base_automation_check', False)
+    active = status().x_cron_active
+    if not cron or cron.active == active:
+        return ''
+    return attempt(cron.write, {'active': active})
+
+
+def remove_sequential(items, context_):
+    """items: [(model, batch size), ...]. Deletes one batch from the first non-empty model; None when all are empty."""
+    for name_model, size in items:
+        count = remove_following(name_model, [], size, context_)
+        if count is not None:
+            return count
+    return None
+
+
+def remove_following(name_model, domain, size, context_):
+    """Delete the next batch, skipping records refused before. None when nothing is left or the model is missing."""
+    if not exists_model(name_model):
+        return None
+    d = list(domain)
+    reject = rejected_take(name_model)
+    if reject:
+        d.append(('id', 'not in', reject))
+    recs = env[name_model].with_context(**context_).search(d, limit=size, order='id')
+    if not recs:
+        return None
+    count, failed, reason = delete(recs)
+    if failed:
+        rejected_add(name_model, failed)
+        log_('  %s: %s records refused by Odoo, left as is (%s)' % (name_model, len(failed), reason[:200]))
+    return count
+
+
+def shielded(candidate, ignore=None):
+    """candidate / ignore: {model: set(id)} to be deleted / also disappearing. Returns the candidates still referenced
+    by records that stay (restrict, set null or many2many). Cascade many2one references, also x_ ones, are owned data
+    and do not protect; nor do SQL-view report models (_auto False, can be millions of rows), OWNED_TARGET /
+    FIELD_CHATTER fields or references between candidates. One GROUP BY query per field reads only referenced ids.
+    References from records just shielded show up only in the next call: the caller repeats until empty."""
+    missing = dict(ignore or {})
+    for name_model in candidate:
+        missing[name_model] = set(missing.get(name_model, set())) | candidate[name_model]
+    result = {}
+    for name_model in candidate:
+        result[name_model] = set()
+    fields = env['ir.model.fields'].search([
+        ('relation', 'in', list(candidate)), ('ttype', 'in', ('many2one', 'many2many')),
+        ('store', '=', True), ('model_id.transient', '=', False), ('model_id.abstract', '=', False)])
+    for f in fields:
+        rest = candidate[f.relation] - result[f.relation]
+        if (not rest or (f.model + '.' + f.name) in OWNED_TARGET or f.name in FIELD_CHATTER
+                or not exists_model(f.model) or not env[f.model]._auto):
+            continue
+        if f.ttype == 'many2one' and f.on_delete == 'cascade':
+            continue
+        domain = [(f.name, 'in', list(rest))]
+        if f.model in missing:
+            domain.append(('id', 'not in', list(missing[f.model])))
+        for (referenced,) in env[f.model].with_context(active_test=False)._read_group(domain, [f.name]):
+            if referenced.id in rest:
+                result[f.relation].add(referenced.id)
+    return result
+
+
+def name_dummy(number):
+    """Dummy person name; unique for every 1,020 consecutive numbers (number = record id)."""
+    total = len(NAME_FRONT) * len(NAME_REAR)
+    k = (number * 211) % total  # 211 is coprime to 1,020, so every number within one cycle is unique
+    name = NAME_FRONT[k % len(NAME_FRONT)] + ' ' + NAME_REAR[k // len(NAME_FRONT)]
+    if number >= total:
+        name += ' ' + str(number // total + 1)
+    return name
+
+
+def rand_phone(state, number):
+    """Keeps the format and the first 4 digits (5 after '+'); the other digits become random."""
+    if not number:
+        return number
+    keep = 5 if number.strip().startswith('+') else 4
+    result = ''
+    digit = 0
+    for c in number:
+        if c.isdigit():
+            digit += 1
+            if digit > keep:
+                c = str(rand_int(state, 10))
+        result += c
+    return result
+
+
+def letterhead_document(company_):
+    """Document letterhead of dm_invoice_do_format (max. 3 lines)."""
+    return '%s\nNPWP: %s\n%s, %s, Tel: %s' % (company_.name, NPWP_DUMMY, SLIP_DUMMY, CITY_DUMMY,
+                                               PHONE_DUMMY)
+
+
+def header_ticket(company_):
+    """POS receipt header; dm_receipt reads the first line as the shop name."""
+    return '%s\nNPWP: %s\n%s, %s %s\nTel: %s' % (company_.name, NPWP_DUMMY, SLIP_DUMMY, CITY_DUMMY,
+                                                  ZIPCODE_DUMMY, PHONE_DUMMY)
+
+
+def notification(message, cont=True, kind='info', sticky=False):
+    """cont=True: the browser then runs action_wipeout_execute again (next round, new transaction)."""
+    params = {'title': 'DM Data Wipeout (NUKE)', 'message': message, 'type': kind, 'sticky': sticky}
+    if cont:
+        params['next'] = {'type': 'ir.actions.server',
+                          'id': env.ref(MODULE + '.action_wipeout_execute').id}
+    return {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': params}
+
+
+action = {
+    'env': env, 'MODULE': MODULE, 'CONTEXT_DOCUMENT': CONTEXT_DOCUMENT, 'CONTEXT_DATA': CONTEXT_DATA,
+    'NPWP_DUMMY': NPWP_DUMMY, 'SLIP_DUMMY': SLIP_DUMMY, 'CITY_DUMMY': CITY_DUMMY,
+    'ZIPCODE_DUMMY': ZIPCODE_DUMMY, 'PHONE_DUMMY': PHONE_DUMMY,
+    'status': status, 'inspect_db': inspect_db, 'inspect_step': inspect_step, 'uploader': uploader, 'exists_model': exists_model,
+    'exists_field': exists_field, 'ids_default': ids_default, 'ids_choice': ids_choice, 'ids_to_text': ids_to_text,
+    'text_to_ids': text_to_ids, 'rand_start': rand_start, 'rand_int': rand_int, 'rand_sequence': rand_sequence,
+    'amount_sample': amount_sample, 'write_log': log_, 'rejected_take': rejected_take,
+    'rejected_add': rejected_add, 'attempt': attempt, 'remove': delete, 'remove_sequential': remove_sequential,
+    'remove_following': remove_following, 'pause_automation': pause_automation, 'cron_automation_revert': cron_automation_revert,
+    'shielded': shielded, 'name_dummy': name_dummy, 'rand_phone': rand_phone,
+    'letterhead_document': letterhead_document, 'header_ticket': header_ticket, 'notification': notification,
+}
+]]></field>
+    </record>
+</odoo>

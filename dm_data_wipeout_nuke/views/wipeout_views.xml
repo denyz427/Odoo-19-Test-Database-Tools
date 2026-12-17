@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <!-- Preview / status dialog, opened by action_wipeout_open (data/wipeout_actions.xml). -->
+    <record id="view_wipeout_status_form" model="ir.ui.view">
+        <field name="name">x_dm_wipeout_status.form</field>
+        <field name="model">x_dm_wipeout_status</field>
+        <field name="arch" type="xml">
+            <form string="DM Data Wipeout (NUKE)" create="false" delete="false">
+                <field name="x_running" invisible="1"/>
+                <field name="x_summary" nolabel="1" readonly="1"/>
+                <field name="x_memo" nolabel="1" readonly="1" invisible="not x_memo"/>
+                <footer>
+                    <button name="%(dm_data_wipeout_nuke.action_wipeout_start)d" type="action"
+                            string="Start Deleting Data" class="btn-danger" invisible="x_running"
+                            confirm="PERMANENTLY DELETE data in this test database: all transactions and history, 99.5% of products, 95% of contacts, then anonymise personal data and uninstall this module. The process cannot be undone. Continue?"/>
+                    <button name="%(dm_data_wipeout_nuke.action_wipeout_execute)d" type="action"
+                            string="Continue" class="btn-primary" invisible="not x_running"/>
+                    <button string="Close" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <menuitem id="menu_wipeout" name="DM Data Wipeout (NUKE)" parent="base.menu_administration"
+              action="action_wipeout_open" sequence="999" groups="base.group_erp_manager"/>
+</odoo>

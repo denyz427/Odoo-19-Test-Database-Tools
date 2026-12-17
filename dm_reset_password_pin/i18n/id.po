@@ -1,0 +1,117 @@
+# Indonesian translation of the module dm_reset_password_pin.
+# Shown to users whose language is Indonesian (Bahasa Indonesia); everyone else sees the English text.
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#. module: dm_reset_password_pin
+#: model:ir.actions.server,name:dm_reset_password_pin.action_replace_password_execute
+msgid "DM Reset Passwords & PINs: run / continue"
+msgstr "DM Ganti Sandi & PIN: jalankan / lanjutkan"
+
+#. module: dm_reset_password_pin
+#: model:ir.actions.server,name:dm_reset_password_pin.action_replace_password_inspect_db
+msgid "DM Reset Passwords & PINs: check test database"
+msgstr "DM Ganti Sandi & PIN: periksa database uji"
+
+#. module: dm_reset_password_pin
+#: model:ir.actions.server,name:dm_reset_password_pin.action_replace_password_library
+msgid "DM Reset Passwords & PINs: shared library"
+msgstr "DM Ganti Sandi & PIN: pustaka bersama"
+
+#. module: dm_reset_password_pin
+#: model:ir.actions.server,name:dm_reset_password_pin.action_replace_password_open
+#: model:ir.ui.menu,name:dm_reset_password_pin.menu_replace_password
+#: model_terms:ir.ui.view,arch_db:dm_reset_password_pin.view_replace_password_status_form
+msgid "DM Reset Passwords & PINs"
+msgstr "DM Ganti Sandi & PIN"
+
+#. module: dm_reset_password_pin
+#: model:ir.actions.server,name:dm_reset_password_pin.action_replace_password_start
+msgid "DM Reset Passwords & PINs: start"
+msgstr "DM Ganti Sandi & PIN: mulai"
+
+#. module: dm_reset_password_pin
+#: model:ir.model,name:dm_reset_password_pin.model_x_dm_replace_password_status
+msgid "DM Reset Passwords & PINs: Status"
+msgstr "DM Ganti Sandi & PIN: Status"
+
+#. module: dm_reset_password_pin
+#: model:ir.model.fields,field_description:dm_reset_password_pin.field_x_dm_replace_password_status__x_amount
+msgid "Passwords Changed"
+msgstr "Sandi Sudah Diganti"
+
+#. module: dm_reset_password_pin
+#: model:ir.model.fields,field_description:dm_reset_password_pin.field_x_dm_replace_password_status__x_name
+msgid "Name"
+msgstr "Nama"
+
+#. module: dm_reset_password_pin
+#: model:ir.model.fields,field_description:dm_reset_password_pin.field_x_dm_replace_password_status__x_password
+msgid "New Password"
+msgstr "Sandi Baru"
+
+#. module: dm_reset_password_pin
+#: model:ir.model.fields,field_description:dm_reset_password_pin.field_x_dm_replace_password_status__x_position
+msgid "Position"
+msgstr "Posisi"
+
+#. module: dm_reset_password_pin
+#: model:ir.model.fields,field_description:dm_reset_password_pin.field_x_dm_replace_password_status__x_running
+msgid "Running"
+msgstr "Sedang Berjalan"
+
+#. module: dm_reset_password_pin
+#: model:ir.model.fields,field_description:dm_reset_password_pin.field_x_dm_replace_password_status__x_summary
+msgid "Summary"
+msgstr "Ringkasan"
+
+#. module: dm_reset_password_pin
+#: model:ir.model.fields,help:dm_reset_password_pin.field_x_dm_replace_password_status__x_amount
+msgid "Number of users whose password has been changed (for the progress message)."
+msgstr "Jumlah user yang sandinya sudah diganti (untuk pesan kemajuan)."
+
+#. module: dm_reset_password_pin
+#: model:ir.model.fields,help:dm_reset_password_pin.field_x_dm_replace_password_status__x_password
+msgid "Password given to all users. Set to \"a\" every time the menu is opened."
+msgstr "Sandi yang diberikan ke semua user. Diisi \"a\" setiap kali menu dibuka."
+
+#. module: dm_reset_password_pin
+#: model:ir.model.fields,help:dm_reset_password_pin.field_x_dm_replace_password_status__x_position
+msgid "ID of the last processed user (0 = not started)."
+msgstr "ID user terakhir yang sudah diproses (0 = belum mulai)."
+
+#. module: dm_reset_password_pin
+#: model:ir.model.fields,help:dm_reset_password_pin.field_x_dm_replace_password_status__x_running
+msgid "Set by the Change All button; while it is set, the button shown is Continue."
+msgstr "Diisi tombol Ganti Semua; selama terisi, tombol yang tampil adalah Lanjutkan."
+
+#. module: dm_reset_password_pin
+#: model:ir.model.fields,help:dm_reset_password_pin.field_x_dm_replace_password_status__x_summary
+msgid "Preview / status, rebuilt every time the menu is opened."
+msgstr "Pratinjau / status, disusun ulang setiap kali menu dibuka."
+
+#. module: dm_reset_password_pin
+#: model_terms:ir.ui.view,arch_db:dm_reset_password_pin.view_replace_password_status_form
+msgid "Change All"
+msgstr "Ganti Semua"
+
+#. module: dm_reset_password_pin
+#: model_terms:ir.ui.view,arch_db:dm_reset_password_pin.view_replace_password_status_form
+msgid "Change the password of ALL other users to the password above (yours stays), clear the PIN of all employees, then uninstall this module. Cannot be undone. Continue?"
+msgstr "Ganti sandi SEMUA user lain dengan sandi di atas (sandi Anda tetap), kosongkan PIN semua karyawan, lalu copot modul ini. Tidak bisa dibatalkan. Lanjutkan?"
+
+#. module: dm_reset_password_pin
+#: model_terms:ir.ui.view,arch_db:dm_reset_password_pin.view_replace_password_status_form
+msgid "Continue"
+msgstr "Lanjutkan"
+
+#. module: dm_reset_password_pin
+#: model_terms:ir.ui.view,arch_db:dm_reset_password_pin.view_replace_password_status_form
+msgid "Close"
+msgstr "Tutup"

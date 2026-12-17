@@ -1,0 +1,1006 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <!--
+        Steps, run in the order of STEP in action_wipeout_execute (data/wipeout_actions.xml). One call = one batch;
+        result: action = {'done': step done, 'amount': records processed}. x_position = last processed id.
+        Order matters: documents go before the products and contacts they reference.
+    -->
+
+    <record id="action_wipeout_step_lock_date" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: clear accounting lock dates</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Odoo refuses to delete entries before a lock date. A Hard Lock Date cannot be removed by anyone:
+# those entries, their payments, POS sessions and the products and contacts they use stay (shielded()).
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+company_ = env['res.company'].with_context(active_test=False).search([])
+value = {}
+for column in ('fiscalyear_lock_date', 'tax_lock_date', 'sale_lock_date', 'purchase_lock_date'):
+    if tools['exists_field']('res.company', column):
+        value[column] = False
+if value:
+    company_.write(value)
+if tools['exists_field']('res.company', 'hard_lock_date'):
+    for c in company_.filtered('hard_lock_date'):
+        tools['write_log']('  %s: Hard Lock Date %s cannot be removed (Odoo rule); posted entries up to that date '
+                      'stay, and so do their payments & POS sessions and the products and contacts they use.'
+                      % (c.name, c.hard_lock_date))
+action = {'done': True, 'amount': len(company_)}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_wizard" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: delete temporary wizard data</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Wizard rows can lock (restrict) contacts and documents. Odoo never cleans transient models of imported modules,
+# so they can number tens of thousands. Reverse name order deletes child rows before their parent, so the parent
+# delete does not scan the child table (cascade reference without an index) for every row.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+result = None
+for name_model in env['ir.model'].search([('transient', '=', True)], order='model desc').mapped('model'):
+    if tools['exists_model'](name_model):
+        result = tools['remove_following'](name_model, [], 500, tools['CONTEXT_DOCUMENT'])
+        if result is not None:
+            break
+action = {'done': result is None, 'amount': result or 0}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_message" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: delete history (chatter, notes, activities, Discuss)</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Snailmail letters lock the recipient contact. Message attachments still used elsewhere (e.g. email templates)
+# are kept. Runs twice: at the start, and at the end to sweep messages created during the process.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+K = tools['CONTEXT_DOCUMENT']
+result = tools['remove_sequential']([('mail.activity', 2000), ('mail.scheduled.message', 500),
+                                 ('sms.sms', 2000), ('snailmail.letter', 500)], K)
+if result is None and tools['exists_model']('mail.message'):
+    reject = tools['rejected_take']('mail.message')
+    message = env['mail.message'].with_context(**K).search([('id', 'not in', reject)], limit=1000, order='id')
+    if message:
+        attachment = message.attachment_ids
+        if attachment:
+            shield = tools['shielded']({'ir.attachment': set(attachment.ids)},
+                                          {'mail.message': set(message.ids)})['ir.attachment']
+            tools['remove'](attachment.filtered(lambda a: a.id not in shield).with_context(**K))
+        result, failed, reason = tools['remove'](message)
+        if failed:
+            tools['rejected_add']('mail.message', failed)
+            tools['write_log']('  mail.message: %s messages refused by Odoo, left as is (%s)' % (len(failed), reason[:200]))
+action = {'done': result is None, 'amount': result or 0}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_pos" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: delete POS transactions &amp; DM Transaction Seal records</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# POS order lines lock products (restrict). dm_transaction_seal records hold copies of POS sales with personal data.
+# Order: checks and records before POS orders (no set null update needed), gaps after them (POS orders reference
+# gaps), devices last (records and gaps reference them with restrict).
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+result = tools['remove_sequential']([('x_dm_seal_check', 1000), ('x_dm_seal_memo', 1000), ('pos.order', 200),
+                                 ('pos.session', 50), ('x_dm_seal_gap', 1000), ('x_dm_seal_device', 500)],
+                                tools['CONTEXT_DOCUMENT'])
+action = {'done': result is None, 'amount': result or 0}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_expense" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: delete Expenses</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+result = tools['remove_sequential']([('hr.expense', 200)], tools['CONTEXT_DOCUMENT'])
+action = {'done': result is None, 'amount': result or 0}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_journal_delta" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: delete exchange difference &amp; cash basis entries</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Before other entries: removing their reconciliation first makes Odoo create reversal entries
+# (account.partial.reconcile.unlink), which only slows the process down.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+ids = set()
+for name_model in ('account.partial.reconcile', 'account.full.reconcile'):
+    if tools['exists_field'](name_model, 'exchange_move_id'):
+        ids |= set(env[name_model].search([('exchange_move_id', '!=', False)]).exchange_move_id.ids)
+for column in ('tax_cash_basis_rec_id', 'tax_cash_basis_origin_move_id'):
+    if tools['exists_field']('account.move', column):
+        ids |= set(env['account.move'].with_context(active_test=False).search([(column, '!=', False)]).ids)
+result = None
+if ids:
+    result = tools['remove_following']('account.move', [('id', 'in', list(ids))], 100, tools['CONTEXT_DOCUMENT'])
+action = {'done': result is None, 'amount': result or 0}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_payment" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: delete customer &amp; vendor payments</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Entries first (delete flag, no reset to draft: Odoo refuses that for hashed entries), then the payments in the
+# same transaction: Odoo refuses to save a payment with an outstanding account left without an entry.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+K = tools['CONTEXT_DOCUMENT']
+pay = env['account.payment'].with_context(**K).search(
+    [('id', 'not in', tools['rejected_take']('account.payment'))], limit=200, order='id') \
+    if tools['exists_model']('account.payment') else []
+if pay:
+    tools['remove'](pay.move_id.with_context(**K))
+    result, failed, reason = tools['remove'](pay.exists())
+    if failed:
+        tools['rejected_add']('account.payment', failed)
+        tools['write_log']('  account.payment: %s refused by Odoo, left as is (%s)' % (len(failed), reason[:200]))
+else:
+    result = tools['remove_sequential']([('account.batch.payment', 200), ('payment.transaction', 500),
+                                     ('payment.token', 500)], K)
+action = {'done': result is None, 'amount': result or 0}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_journal" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: delete all journal entries (invoices, bills, entries, bank statements)</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# e-Faktur documents hold buyer personal data in their XML file and stay when their invoice is deleted.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+result = tools['remove_sequential']([('account.move', 100), ('l10n_id_efaktur_coretax.document', 500),
+                                 ('account.bank.statement', 500)], tools['CONTEXT_DOCUMENT'])
+action = {'done': result is None, 'amount': result or 0}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_sales" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: delete quotations &amp; sales orders</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+result = tools['remove_sequential']([('sale.order', 200)], tools['CONTEXT_DOCUMENT'])
+action = {'done': result is None, 'amount': result or 0}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_purchase" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: delete RFQs &amp; purchase orders</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+result = tools['remove_sequential']([('purchase.order', 200)], tools['CONTEXT_DOCUMENT'])
+action = {'done': result is None, 'amount': result or 0}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_stock" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: delete deliveries, receipts, internal transfers &amp; stock</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Lines and moves first: Odoo cannot cancel done transfers (stock.picking.unlink).
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+result = tools['remove_sequential']([('stock.move.line', 1000), ('stock.move', 500), ('stock.picking', 500),
+                                 ('stock.scrap', 500), ('stock.picking.batch', 200), ('stock.quant', 2000)],
+                                tools['CONTEXT_DOCUMENT'])
+action = {'done': result is None, 'amount': result or 0}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_manufacturing" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: delete manufacturing orders, repairs, landed costs &amp; blanket orders</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# These lock products or contacts (restrict). Purchase Templates are configuration: kept.
+# Odoo refuses to delete done manufacturing orders and landed costs even with the delete flag (at_uninstall=True
+# check / unlink()), so state is written 'cancel' directly: without stock moves, _action_cancel would mark a
+# flexible-consumption order 'done'. Work orders first: finished ones lock their order (restrict).
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+K = tools['CONTEXT_DOCUMENT']
+result = tools['remove_sequential']([('mrp.unbuild', 200)], K)
+for name_model, size in (('mrp.production', 100), ('stock.landed.cost', 200)):
+    if result is None and tools['exists_model'](name_model):
+        recs = env[name_model].with_context(**K).search(
+            [('id', 'not in', tools['rejected_take'](name_model))], limit=size, order='id')
+        if recs:
+            tools['attempt'](recs.filtered(lambda r: r.state != 'cancel').write, {'state': 'cancel'})
+            if name_model == 'mrp.production':
+                tools['remove'](recs.workorder_ids)
+            result, failed, reason = tools['remove'](recs)
+            if failed:
+                tools['rejected_add'](name_model, failed)
+                tools['write_log']('  %s: %s refused by Odoo, left as is (%s)' % (name_model, len(failed), reason[:200]))
+if result is None:
+    result = tools['remove_sequential']([('repair.order', 200)], K)
+if result is None and tools['exists_field']('purchase.requisition', 'requisition_type'):
+    result = tools['remove_following']('purchase.requisition', [('requisition_type', '=', 'blanket_order')], 200, K)
+action = {'done': result is None, 'amount': result or 0}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_document" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: delete Documents files &amp; Sign requests</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+K = tools['CONTEXT_DOCUMENT']
+domain = [('type', '!=', 'folder')] if tools['exists_field']('documents.document', 'type') else []
+result = tools['remove_following']('documents.document', domain, 500, K)
+if result is None:
+    result = tools['remove_following']('sign.request', [], 200, K)
+action = {'done': result is None, 'amount': result or 0}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_media" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: delete CRM, Calendar, Tasks, Planning, Surveys, Knowledge, Events &amp; Recruitment content</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Work content with personal data; configuration (teams, stages, projects, programs, templates) stays.
+# Before the products and contacts steps, so these references do not hold them back.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+# Lines with a journal item went with their entry. Without account there is no move_line_id field.
+analytic = [('move_line_id', '=', False)] if tools['exists_field']('account.analytic.line', 'move_line_id') else []
+result = None
+for name_model, size, domain in (
+        ('crm.lead', 500, []), ('calendar.event', 200, []), ('calendar.recurrence', 200, []),
+        ('project.task', 200, []), ('planning.slot', 500, []), ('survey.user_input', 500, []),
+        ('knowledge.article', 200, []), ('rating.rating', 1000, []), ('loyalty.card', 500, []),
+        ('event.registration', 500, []), ('hr.applicant', 500, []), ('product.wishlist', 1000, []),
+        ('account.analytic.line', 1000, analytic), ('x_dw_wh_audit', 1000, []), ('x_dw_wh_candidate', 1000, [])):
+    if result is None and tools['exists_model'](name_model):
+        result = tools['remove_following'](name_model, domain + [('id', 'not in', tools['ids_default'](name_model))], size,
+                                      tools['CONTEXT_DOCUMENT'])
+action = {'done': result is None, 'amount': result or 0}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_product" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: keep 0.5% of products</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# First call (x_position = 0) builds the keep list; shielded() is repeated until it adds nothing.
+# Next calls delete BoMs of products not kept, then templates per batch; the last call tidies dm_access_control's index.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+S = tools['status']()
+exists_product = tools['exists_model']('product.template')
+Template = env['product.template'].with_context(active_test=False) if exists_product else None
+Variant = env['product.product'].with_context(active_test=False) if exists_product else None
+if not exists_product:
+    action = {'done': True, 'amount': 0}
+elif S.x_position == 0:
+    keep = set(tools['text_to_ids'](S.x_save_product))
+    # Products created by apps (expense categories, POS tips) are used by Odoo code through env.ref.
+    default = set(tools['ids_default']('product.template'))
+    default |= set(Variant.browse(tools['ids_default']('product.product')).exists().product_tmpl_id.ids)
+    keep |= default
+    choice = set(Template.browse(tools['ids_choice']('product.template')).exists().ids)
+    choice |= set(Variant.browse(tools['ids_choice']('product.product')).exists().product_tmpl_id.ids)
+    keep |= choice
+    candidate = set(Template.search([('id', 'not in', list(keep))]).ids)
+    protected = 0
+    Lot = env['stock.lot'].with_context(active_test=False) if tools['exists_model']('stock.lot') else None
+    Bom = env['mrp.bom'].with_context(active_test=False) if tools['exists_model']('mrp.bom') else None
+    while candidate:
+        variant = set(Variant.search([('product_tmpl_id', 'in', list(candidate))]).ids)
+        target = {'product.template': candidate, 'product.product': variant}
+        if Lot is not None:
+            target['stock.lot'] = set(Lot.search([('product_id', 'in', list(variant))]).ids)
+        # BoMs of deleted products go too, so their lines do not hold components back.
+        ignore = None
+        if Bom is not None:
+            bom = Bom.search([('product_tmpl_id', 'in', list(candidate))])
+            ignore = {'mrp.bom': set(bom.ids), 'mrp.bom.line': set(bom.bom_line_ids.ids),
+                       'mrp.bom.byproduct': set(bom.byproduct_ids.ids)}
+        result = tools['shielded'](target, ignore)
+        new = result['product.template'] | set(Variant.browse(list(result['product.product'])).product_tmpl_id.ids)
+        if Lot is not None:
+            new |= set(Lot.browse(list(result['stock.lot'])).product_id.product_tmpl_id.ids)
+        if not new:
+            break
+        candidate -= new
+        keep |= new
+        protected += len(new)
+    S.write({'x_save_product': tools['ids_to_text'](sorted(keep)), 'x_position': 1})
+    tools['write_log']('  Products: %s templates created by apps, %s templates picked in Choices per Field and %s '
+                  'templates still used by other data are kept, %s templates will be deleted.'
+                  % (len(default), len(choice), protected, len(candidate)))
+    action = {'done': False, 'amount': 0}
+else:
+    # All BoMs first: a BoM locks its product (restrict) and its lines lock components in any batch.
+    bom = tools['remove_following']('mrp.bom', [('product_tmpl_id', 'not in', tools['text_to_ids'](S.x_save_product))], 200,
+                                tools['CONTEXT_DOCUMENT'])
+    skip = tools['text_to_ids'](S.x_save_product) + tools['rejected_take']('product.template')
+    batch = Template.search([('id', 'not in', skip)], limit=200, order='id') if bom is None else None
+    if bom is not None:
+        action = {'done': False, 'amount': bom}
+    elif not batch and tools['exists_field']('x_dac_product_document', 'x_kind'):
+        # dm_access_control's product document index still points to deleted documents, and its nightly cleanup
+        # cron is off on a test database: delete rows per (template, kind) with no document lines left.
+        # Same SOURCE as action_dac_product_document_build (dm_access_control/data/product_document.xml): change both.
+        SOURCE = {'sell': ('sale.order.line', []), 'buy': ('purchase.order.line', []),
+                  'pos': ('pos.order.line', []), 'transfer': ('stock.move', [('picking_id', '!=', False)]),
+                  'stock': ('stock.move', [('picking_id', '=', False)]), 'account': ('account.move.line', []),
+                  'scrap': ('stock.scrap', [])}
+        stale = env['x_dac_product_document']
+        for kind in SOURCE:
+            name_model, condition = SOURCE[kind]
+            used = []
+            if tools['exists_field'](name_model, 'product_id'):
+                for (t,) in env[name_model].with_context(active_test=False)._read_group(
+                        condition + [('product_id', '!=', False)], ['product_id.product_tmpl_id']):
+                    used.append(t.id)
+            stale |= env['x_dac_product_document'].search([('x_kind', '=', kind), ('x_product_tmpl_id', 'not in', used)])
+        count, failed, reason = tools['remove'](stale)
+        if count or failed:
+            tools['write_log']('  Products in documents index (dm_access_control): %s stale rows deleted%s.'
+                          % (count, (', %s refused (%s)' % (len(failed), reason[:200])) if failed else ''))
+        action = {'done': True, 'amount': 0}
+    elif not batch:
+        action = {'done': True, 'amount': 0}
+    else:
+        variant = Variant.search([('product_tmpl_id', 'in', batch.ids)])
+        for name_model in ('stock.lot', 'product.value'):
+            if tools['exists_model'](name_model):
+                tools['remove'](env[name_model].with_context(**tools['CONTEXT_DOCUMENT']).search(
+                    [('product_id', 'in', variant.ids)]))
+        count, failed, reason = tools['remove'](batch.with_context(**tools['CONTEXT_DATA']))
+        if failed:
+            tools['rejected_add']('product.template', failed)
+            tools['write_log']('  Products: %s templates refused by Odoo, left as is (%s)' % (len(failed), reason[:200]))
+        action = {'done': False, 'amount': count}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_contact" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: keep 5% of contacts</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Same pattern as the products step.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+S = tools['status']()
+Contact = env['res.partner'].with_context(active_test=False)
+if S.x_position == 0:
+    keep = set(tools['text_to_ids'](S.x_save_contact))
+    keep |= set(env['res.company'].with_context(active_test=False).search([]).partner_id.ids)
+    keep |= set(env['res.users'].with_context(active_test=False).search([]).partner_id.ids)
+    keep |= set(tools['ids_default']('res.partner'))
+    keep |= set(tools['ids_choice']('res.partner'))
+    candidate = set(Contact.search([('id', 'not in', list(keep))]).ids)
+    protected = 0
+    while candidate:
+        new = tools['shielded']({'res.partner': candidate})['res.partner']
+        if not new:
+            break
+        candidate -= new
+        keep |= new
+        protected += len(new)
+    S.write({'x_save_contact': tools['ids_to_text'](sorted(keep)), 'x_position': 1})
+    tools['write_log']('  Contacts: %s still used by other data are kept, %s will be deleted.'
+                  % (protected, len(candidate)))
+    action = {'done': False, 'amount': 0}
+else:
+    skip = tools['text_to_ids'](S.x_save_contact) + tools['rejected_take']('res.partner')
+    batch = Contact.search([('id', 'not in', skip)], limit=200, order='id')
+    if not batch:
+        action = {'done': True, 'amount': 0}
+    else:
+        count, failed, reason = tools['remove'](batch.with_context(**tools['CONTEXT_DATA']))
+        if failed:
+            tools['rejected_add']('res.partner', failed)
+            tools['write_log']('  Contacts: %s refused by Odoo, left as is (%s)' % (len(failed), reason[:200]))
+        action = {'done': False, 'amount': count}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_attachment" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: delete files in the chatter attachment box</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Chatter files without a message. Attachments of the excluded models are work content, not history.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+EXCEPTION = {'knowledge.article', 'sign.template', 'documents.document', 'product.template',
+                'product.product', 'survey.survey', 'survey.question', 'appointment.type',
+                'spreadsheet.dashboard', 'pos.config', 'mail.template', 'ir.ui.view'}
+result = None
+if tools['exists_field']('ir.model', 'is_mail_thread'):
+    model_chatter = [m for m in env['ir.model'].search([('is_mail_thread', '=', True)]).mapped('model')
+                     if m not in EXCEPTION]
+    reject = tools['rejected_take']('ir.attachment')
+    batch = env['ir.attachment'].with_context(**tools['CONTEXT_DATA']).search(
+        [('res_field', '=', False), ('res_id', '!=', 0), ('res_model', 'in', model_chatter),
+         ('id', 'not in', reject)], limit=500, order='id')
+    if batch:
+        shield = tools['shielded']({'ir.attachment': set(batch.ids)})['ir.attachment']
+        if shield:
+            tools['rejected_add']('ir.attachment', shield)
+        result, failed, reason = tools['remove'](batch.filtered(lambda a: a.id not in shield))
+        if failed:
+            tools['rejected_add']('ir.attachment', failed)
+action = {'done': result is None, 'amount': result or 0}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_rand_contact" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: anonymise all remaining contacts</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Names and address columns are shuffled within each group of 300, so no real name or address stays whole.
+# A set NPWP becomes NPWP_DUMMY, never empty, and l10n_id_pkp is rewritten with it: Odoo recomputes PKP whenever
+# the NPWP is written, and dm_vat_pkp uses it for the default purchase tax.
+# ref is NOT changed: it holds dm_customer_supplier's customer codes for its reports.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+S = tools['status']()
+excluded = env['res.company'].with_context(active_test=False).search([]).partner_id.ids
+# Odoo system users. Same list in action_wipeout_step_user: change both.
+for xmlid in ('base.user_root', 'base.public_user', 'base.template_portal_user_id'):
+    u = env.ref(xmlid, False)
+    if u:
+        excluded.append(u.partner_id.id)
+email_steady = tools['uploader']().partner_id.id
+group = env['res.partner'].with_context(active_test=False).search(
+    [('id', '>', S.x_position), ('id', 'not in', excluded)], order='id', limit=300)
+if not group:
+    action = {'done': True, 'amount': 0}
+else:
+    state = tools['rand_start'](S.x_seed + group[0].id)
+    value = {}
+    for p in group:
+        value[p.id] = {'email': p.email if p.id == email_steady else 'contact%s@example.com' % p.id,
+                       'vat': tools['NPWP_DUMMY'] if p.vat else False, 'website': False, 'comment': False,
+                       'image_1920': False}
+    for column in ('l10n_id_nik', 'l10n_id_tku', 'l10n_id_buyer_document_number', 'company_registry', 'function'):
+        if tools['exists_field']('res.partner', column):
+            for p in group:
+                value[p.id][column] = False
+    if tools['exists_field']('res.partner', 'l10n_id_pkp'):
+        for p in group:
+            value[p.id]['l10n_id_pkp'] = p.l10n_id_pkp
+    # Words are shuffled per kind (company / person), then handed out by the original word counts.
+    for kind in (True, False):
+        member = group.filtered(lambda p: p.is_company == kind and p.name)
+        word = []
+        for p in member:
+            word += p.name.split()
+        tools['rand_sequence'](state, word)
+        i = 0
+        for p in member:
+            n = len(p.name.split())
+            if n:  # Odoo refuses an empty name
+                value[p.id]['name'] = ' '.join(word[i:i + n])
+            i += n
+    for column in ('street', 'street2', 'city', 'zip'):
+        content = tools['rand_sequence'](state, group.mapped(column))
+        for p, v in zip(group, content):
+            value[p.id][column] = v
+    for column in ('phone', 'mobile'):
+        if tools['exists_field']('res.partner', column):
+            for p in group:
+                value[p.id][column] = tools['rand_phone'](state, p[column])
+    for p in group:
+        p.with_context(**tools['CONTEXT_DATA']).write(value[p.id])
+    S.write({'x_position': group[-1].id})
+    action = {'done': False, 'amount': len(group)}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_acct_bank" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: dummy bank account numbers</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Odoo requires number + owner to be unique, hence the id in the number. An empty holder name falls back to the
+# already anonymised owner contact.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+S = tools['status']()
+acct = env['res.partner.bank'].with_context(active_test=False).search(
+    [('id', '>', S.x_position)], order='id', limit=200)
+for r in acct:
+    r.with_context(**tools['CONTEXT_DATA']).write({'acc_number': '9999' + str(r.id).zfill(8),
+                                                  'acc_holder_name': False})
+if acct:
+    S.write({'x_position': acct[-1].id})
+action = {'done': not acct, 'amount': len(acct)}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_user" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: dummy user names, emails, logins &amp; passwords</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# The uploader and the running user keep login and password: changing them would cut their session halfway.
+# For the others 2FA, passkeys, API keys and OAuth links go, so the real owners cannot log in with old credentials.
+# 2FA enforcement goes too: its code is sent by email, which is off on a test database.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+S = tools['status']()
+system = []  # Same list in action_wipeout_step_rand_contact: change both.
+for xmlid in ('base.user_root', 'base.public_user', 'base.template_portal_user_id'):
+    u = env.ref(xmlid, False)
+    if u:
+        system.append(u.id)
+kept = {tools['uploader']().id, env.uid}
+users = env['res.users'].with_context(active_test=False).search(
+    [('id', '>', S.x_position), ('id', 'not in', system)], order='id', limit=20)
+# Minimum length lowered for password "0" within this transaction. saas-19.1: get_param / set_param removed.
+param_long = env['ir.config_parameter'].search([('key', '=', 'auth_password_policy.minlength')], limit=1)
+long_original = param_long.value
+restrict_repeat = bool(long_original and long_original.isdigit() and int(long_original) > 1)
+if restrict_repeat:
+    param_long.write({'value': '1'})
+login_kept = []
+for u in users:
+    name = tools['name_dummy'](u.id)
+    value = {'name': name, 'signature': '<div>%s</div>' % name}
+    if u.id not in kept:
+        email = 'user%s@example.com' % u.id
+        error = tools['attempt'](lambda: u.with_context(**tools['CONTEXT_DATA']).write(
+            dict(value, login=email, email=email, password='0')))
+        if not error:
+            continue
+        login_kept.append(u.id)
+        tools['write_log']('  User %s: login, email & password not changed, refused (%s)' % (u.login, error[:200]))
+    error = tools['attempt'](lambda: u.with_context(**tools['CONTEXT_DATA']).write(value))
+    if error:
+        tools['write_log']('  User %s: name not changed, refused (%s)' % (u.login, error[:200]))
+if restrict_repeat:
+    param_long.write({'value': long_original})
+replaced = users.filtered(lambda u: u.id not in kept and u.id not in login_kept)
+if replaced and tools['exists_field']('res.users', 'totp_enabled'):
+    # Clear the secret like action_totp_disable does: that method asks for an interactive identity check.
+    error = tools['attempt'](lambda: replaced.filtered('totp_enabled').write({'totp_secret': False}))
+    if error:
+        tools['write_log']('  Two-factor authentication of users not switched off, refused (%s)' % error[:200])
+if replaced:
+    policy = env['ir.config_parameter'].search([('key', '=', 'auth_totp.policy')], limit=1)
+    if policy:
+        policy.unlink()
+        tools['write_log']('  Option "Enforce two-factor authentication" (Settings) switched off: otherwise users with '
+                      'password "0" are asked for a code by email, which is off on a test database.')
+if replaced and tools['exists_model']('auth.passkey.key'):
+    tools['remove'](env['auth.passkey.key'].search([('create_uid', 'in', replaced.ids)]))
+if replaced:
+    tools['remove'](env['res.users.apikeys'].search([('user_id', 'in', replaced.ids)]))
+if replaced and tools['exists_model']('res.device.log'):
+    tools['remove'](env['res.device.log'].search([('user_id', 'in', replaced.ids)]))
+oauth = {}
+for column in ('oauth_uid', 'oauth_provider_id', 'oauth_access_token'):
+    if tools['exists_field']('res.users', column):
+        oauth[column] = False
+if replaced and oauth:
+    error = tools['attempt'](lambda: replaced.with_context(**tools['CONTEXT_DATA']).write(oauth))
+    if error:
+        tools['write_log']('  Odoo.com (OAuth) login of users not removed, refused (%s)' % error[:200])
+if users:
+    S.write({'x_position': users[-1].id})
+action = {'done': not users, 'amount': len(users)}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_employee" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: dummy employee names &amp; delete personal data</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Work email and phone follow the already anonymised work contact.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+S = tools['status']()
+SALARY_DUMMY = 5000000  # monthly, same for every employee
+employee = env['hr.employee'].with_context(active_test=False).search(
+    [('id', '>', S.x_position)], order='id', limit=100) if tools['exists_model']('hr.employee') else []
+if employee:
+    K = tools['CONTEXT_DATA']
+    empty = {}
+    for column in ('image_1920', 'private_phone', 'private_email', 'birthday', 'place_of_birth',
+                  'country_of_birth', 'emergency_contact', 'emergency_phone', 'permit_no', 'visa_no',
+                  'visa_expire', 'work_permit_expiration_date', 'has_work_permit', 'id_card', 'driving_license',
+                  'private_car_plate', 'pin', 'certificate', 'study_field', 'study_school'):
+        if tools['exists_field']('hr.employee', column):
+            empty[column] = False
+    if empty:
+        employee.with_context(**K).write(empty)
+    value_version = {}
+    for column in ('identification_id', 'ssnid', 'passport_id', 'passport_expiration_date', 'private_street',
+                  'private_street2', 'private_city', 'private_state_id', 'private_zip', 'private_country_id',
+                  'spouse_complete_name', 'spouse_birthdate', 'additional_note', 'departure_description'):
+        if tools['exists_field']('hr.version', column):
+            value_version[column] = False
+    if tools['exists_field']('hr.version', 'wage'):
+        value_version['wage'] = SALARY_DUMMY
+    if value_version:
+        env['hr.version'].with_context(**K).search([('employee_id', 'in', employee.ids)]).write(value_version)
+    state = tools['rand_start'](S.x_seed + 509 + employee[0].id)
+    for e in employee:
+        name = e.user_id.name if e.user_id else tools['name_dummy'](e.id + 509)
+        value = {'mobile_phone': tools['rand_phone'](state, e.mobile_phone)} if e.mobile_phone else {}
+        if e.name != name:
+            value['name'] = name
+        # Odoo fills legal_name from the name only when empty, so the real name would stay.
+        if tools['exists_field']('hr.employee', 'legal_name') and e.legal_name != name:
+            value['legal_name'] = name
+        if value:
+            e.with_context(**K).write(value)
+        if e.work_contact_id and not e.work_contact_id.user_ids and e.work_contact_id.name != name:
+            e.work_contact_id.with_context(**K).write({'name': name})
+    S.write({'x_position': employee[-1].id})
+action = {'done': not employee, 'amount': len(employee)}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_company" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: dummy company data, POS receipt headers &amp; document letterheads</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Company name, country, currency and other configuration stay (Odoo needs them).
+# dm_invoice_do_format letterheads are marked "edited" so they are not recomputed from company data. Its footers
+# may hold phone numbers, bank accounts or staff names: emptied, except the module's ir.default text.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+K = tools['CONTEXT_DATA']
+found = tools['exists_field']
+
+
+def without_logo(settings):
+    """dm_receipt JSON setting (JSON.stringify, no spaces): logo -> 'none', logo_image key dropped."""
+    s = settings.replace('"logo":"custom"', '"logo":"none"').replace('"logo":"company"', '"logo":"none"')
+    key = '"logo_image":"'
+    i = s.find(key)
+    if i >= 0:
+        j = s.find('"', i + len(key))  # an image data URL contains no quote characters
+        if j >= 0:
+            initial = i
+            end = j + 1
+            if end < len(s) and s[end] == ',':
+                end += 1
+            elif initial > 0 and s[initial - 1] == ',':
+                initial -= 1
+            s = s[:initial] + s[end:]
+    return s
+
+
+company_ = env['res.company'].with_context(active_test=False).search([])
+value = {'vat': tools['NPWP_DUMMY'], 'street': tools['SLIP_DUMMY'], 'street2': False,
+         'city': tools['CITY_DUMMY'], 'zip': tools['ZIPCODE_DUMMY'], 'phone': tools['PHONE_DUMMY']}
+for column in ('email', 'website', 'company_registry', 'logo', 'report_header', 'report_footer',
+              'company_details', 'layout_background_image', 'invoice_terms', 'invoice_terms_html'):
+    if found('res.company', column):
+        value[column] = False
+for column in env['res.company'].fields_get([], ['type']):
+    if column.startswith('social_'):
+        value[column] = False
+company_.with_context(**K).write(value)
+if found('res.company', 'layout_background'):
+    company_.filtered(lambda c: c.layout_background == 'Custom').write({'layout_background': 'Blank'})
+value = {}
+for column in ('l10n_id_nik', 'l10n_id_tku', 'l10n_id_buyer_document_number'):
+    if found('res.partner', column):
+        value[column] = False
+if value:
+    company_.partner_id.with_context(**K).write(value)
+
+if tools['exists_model']('pos.config'):
+    all_pos = env['pos.config'].with_context(active_test=False).search([])
+    for c in company_:
+        all_pos.filtered(lambda k: k.company_id == c).with_context(**K).write(
+            {'receipt_header': tools['header_ticket'](c), 'receipt_footer': False})
+    for column in ('x_dm_receipt_small_settings', 'x_dm_receipt_big_settings'):
+        if found('pos.config', column):
+            for conf in all_pos.filtered(column):
+                new = without_logo(conf[column])
+                if new != conf[column]:
+                    conf.with_context(**K).write({column: new})
+
+if found('stock.warehouse', 'x_dm_letterhead_so'):
+    all_warehouse = env['stock.warehouse'].with_context(active_test=False).search([])
+    for c in company_:
+        value = {}
+        for doc_ in ('so', 'do', 'inv', 'rinv', 'int', 'po', 'bill', 'rbill'):
+            for column, content in (('x_dm_letterhead_%s' % doc_, tools['letterhead_document'](c)), ('x_dm_letterhead_%s_change' % doc_, True),
+                               ('x_dm_logo_%s' % doc_, False), ('x_dm_logo_%s_source' % doc_, 'none')):
+                if found('stock.warehouse', column):
+                    value[column] = content
+        warehouse = all_warehouse.filtered(lambda g: g.company_id == c)
+        if warehouse and value:
+            warehouse.with_context(**K).write(value)
+for doc_ in ('so', 'do', 'inv', 'rinv', 'int', 'po', 'bill', 'rbill'):
+    column = 'x_dm_footer_%s' % doc_
+    if found('stock.warehouse', column):
+        default = env['ir.default']._get('stock.warehouse', column)
+        domain = [(column, '!=', False)] + ([(column, '!=', default)] if default else [])
+        footer = env['stock.warehouse'].with_context(active_test=False).search(domain)
+        if footer:
+            footer.with_context(**K).write({column: False})
+action = {'done': True, 'amount': len(company_)}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_stock_rand" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: random stock 0-100 per warehouse</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Runs after the restore step so other modules' rules record the stock (dm_access_control's product warehouse list:
+# an unlisted warehouse with stock refuses later stock moves). Runs as OdooBot: inventory mode needs Inventory rights.
+# A serial-tracked product (a quant and move per unit, up to 100 x warehouses) gets a call of its own, to stay
+# under Odoo's time limit. At the end dm_access_control's warehouse list repair runs once: its nightly cron is off.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+S = tools['status']()
+
+
+def content(product):
+    """Existing TEST-... lots (e.g. from an earlier run) are reused: lot names are unique per product."""
+    lot = {}  # (name, product id, company id or False) -> stock.lot
+    for l in env['stock.lot'].search([('product_id', 'in', product.ids), ('name', '=like', 'TEST-%')]):
+        lot[(l.name, l.product_id.id, l.company_id.id)] = l
+    plan = []   # (product, warehouse, quantity, lot names per quant)
+    lot_fresh = []
+    for p in product:
+        for g in warehouse:
+            if p.company_id and p.company_id != g.company_id:
+                continue
+            count = tools['rand_int'](state, 101)
+            if not count:
+                continue
+            lot_names = []
+            if p.tracking == 'lot':
+                lot_names.append('TEST-%s' % g.code)
+            elif p.tracking == 'serial':
+                for n in range(count):
+                    lot_names.append('TEST-%s-%03d' % (g.code, n + 1))
+            for name in lot_names:
+                if (name, p.id, g.company_id.id) not in lot and (name, p.id, False) not in lot:
+                    lot_fresh.append({'name': name, 'product_id': p.id, 'company_id': g.company_id.id})
+            plan.append((p, g, count, lot_names))
+    if lot_fresh:
+        for l in env['stock.lot'].with_user(bot).create(lot_fresh):
+            lot[(l.name, l.product_id.id, l.company_id.id)] = l
+    value_quant = []
+    for p, g, count, lot_names in plan:
+        base = {'product_id': p.id, 'location_id': g.lot_stock_id.id}
+        if not lot_names:
+            value_quant.append(dict(base, inventory_quantity=count))
+            continue
+        for name in lot_names:
+            l = lot.get((name, p.id, g.company_id.id)) or lot[(name, p.id, False)]
+            value_quant.append(dict(base, lot_id=l.id, inventory_quantity=count if p.tracking == 'lot' else 1))
+    if value_quant:
+        env['stock.quant'].with_user(bot).with_context(inventory_mode=True).create(value_quant).action_apply_inventory()
+
+
+product = env['product.product'].search([('is_storable', '=', True), ('id', '>', S.x_position)], order='id', limit=50) \
+    if tools['exists_field']('product.product', 'is_storable') else []
+serial = product.filtered(lambda p: p.tracking == 'serial') if product else []
+if serial:
+    first = serial[0]
+    product = first if product[0] == first else product.filtered(lambda p: p.id < first.id)
+if not product:
+    fix = env.ref('dm_access_control.action_dac_warehouse_product_stock', False)
+    if fix:
+        # Needs the Settings group (also checked for the superuser), which OdooBot has.
+        error = tools['attempt'](fix.with_user(env.ref('base.user_root')).run)
+        if error:
+            tools['write_log']('  Product warehouse lists (dm_access_control) not completed, refused (%s). Run the '
+                          'maintenance of that module by hand.' % error[:200])
+    action = {'done': True, 'amount': 0}
+else:
+    bot = env.ref('base.user_root')
+    state = tools['rand_start'](S.x_seed + 7919 + product[0].id)
+    warehouse = env['stock.warehouse'].search([])
+    if tools['attempt'](lambda: content(product)):
+        failed = 0
+        reason = ''
+        for p in product:
+            error = tools['attempt'](lambda: content(p))
+            if error:
+                failed += 1
+                reason = reason or error
+        if failed:
+            tools['write_log']('  Random stock: %s products refused, skipped (%s)' % (failed, reason[:200]))
+    S.write({'x_position': product[-1].id})
+    action = {'done': False, 'amount': len(product)}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_restore" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: re-enable automation rules</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Switching rules on also switches on the automation cron, which is off on a test database: set it back.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+ids = tools['text_to_ids'](tools['status']().x_automation)
+rule = env['base.automation'].with_context(active_test=False).browse(ids).exists() \
+    if ids and tools['exists_model']('base.automation') else []
+if rule:
+    rule.write({'active': True})
+error = tools['cron_automation_revert']()
+if error:
+    tools['write_log']('  The automation rules scheduled action could not be set back to its original state (%s).'
+                  % error[:200])
+action = {'done': True, 'amount': len(rule)}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_listing_inspect" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: list of items to check manually</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Read only: lists what may hold real data but is not safe to change automatically. Only the NAMES of
+# secret-looking parameters are logged, never their values.
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+TRAIT_SECRET = ('key', 'token', 'secret', 'password', 'passwd', 'api')
+key = []
+for param in env['ir.config_parameter'].search([('key', 'not like', 'database.%')]):
+    value = (param.value or '').strip()
+    if len(value) < 12 or value.isdigit() or value.lower() in ('true', 'false'):
+        continue
+    for c in TRAIT_SECRET:
+        if c in param.key.lower():
+            key.append(param.key)
+            break
+template_sign = env['sign.template'].with_context(active_test=False).search_count([]) \
+    if tools['exists_model']('sign.template') else 0
+template_email = env['mail.template'].with_context(active_test=False).search_count([]) \
+    if tools['exists_model']('mail.template') else 0
+tools['write_log']('CHECK MANUALLY: %s Sign templates, %s email templates, system parameters: %s'
+              % (template_sign, template_email, ', '.join(key) or '-'))
+action = {'done': True, 'amount': len(key)}
+]]></field>
+    </record>
+
+    <record id="action_wipeout_step_admin" model="ir.actions.server">
+        <field name="name">DM Data Wipeout: make the uploader administrator of all apps</field>
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# After the restore step, so dm_access_control's rules adjust too. Its groups only RESTRICT: they are removed,
+# never added as a "highest role".
+tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
+env = tools['env']
+tools['inspect_step']()
+user = tools['uploader']()
+LIMITER = 'dm_access_control'
+Data = env['ir.model.data']
+limiter = set(Data.search([('module', '=', LIMITER), ('model', '=', 'res.groups')]).mapped('res_id'))
+if tools['exists_field']('res.groups', 'x_dac_profile'):
+    limiter |= set(env['res.groups'].with_context(active_test=False).search([('x_dac_profile', '=', True)]).ids)
+grant_limiter = Data.search([('module', '=', LIMITER), ('model', '=', 'res.groups.privilege')]).mapped('res_id')
+role = {env.ref('base.group_system').id}
+if tools['exists_field']('res.groups', 'privilege_id'):
+    per_grant = {}
+    for g in env['res.groups'].search([('privilege_id', '!=', False), ('privilege_id', 'not in', grant_limiter)]):
+        per_grant[g.privilege_id.id] = per_grant.get(g.privilege_id.id, env['res.groups']) | g
+    for group in per_grant.values():
+        for g in group:
+            # highest role = the group that implies all other groups of this access right
+            if g.id not in limiter and not (group - g.all_implied_ids):
+                role.add(g.id)
+have = set(user.group_ids.ids)
+add = role - have
+detach = limiter & have
+value = {}
+if add or detach:
+    command = []
+    for g in add:
+        command.append((4, g))
+    for g in detach:
+        command.append((3, g))
+    value['group_ids'] = command
+# Empty x_dac_* = not restricted. Skip the fields of automation_dac_location_technical: it refuses other writes
+# and empties them itself for admins in the same transaction.
+technical = env.ref('dm_access_control.automation_dac_location_technical', False)
+technical = set(technical.trigger_field_ids.mapped('name')) if technical else set()
+for column, info in env['res.users'].fields_get([], ['type']).items():
+    if column.startswith('x_dac_') and column not in technical and user[column]:
+        if info['type'] == 'many2many':
+            value[column] = [(5, 0, 0)]
+        elif info['type'] == 'boolean':
+            value[column] = False
+error = tools['attempt'](lambda: user.write(value)) if value else ''
+if error:
+    tools['write_log']('  Uploader %s: roles not changed, refused (%s). Set them by hand in Settings > Users.'
+                  % (user.login, error[:200]))
+else:
+    tools['write_log']('  Uploader %s: %s administrator roles added, %s restricting groups removed.'
+                  % (user.login, len(add), len(detach)))
+action = {'done': True, 'amount': 0 if error else len(add) + len(detach)}
+]]></field>
+    </record>
+</odoo>

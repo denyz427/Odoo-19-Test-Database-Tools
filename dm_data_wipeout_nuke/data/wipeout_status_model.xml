@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <!-- Status model: keeps progress between work rounds, each its own transaction. Record: data/wipeout_status_data.xml -->
+    <record id="model_x_dm_wipeout_status" model="ir.model">
+        <field name="name">DM Data Wipeout: Status</field>
+        <field name="model">x_dm_wipeout_status</field>
+    </record>
+
+    <record id="field_x_dm_wipeout_status__x_name" model="ir.model.fields">
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="name">x_name</field>
+        <field name="field_description">Name</field>
+        <field name="ttype">char</field>
+    </record>
+    <record id="field_x_dm_wipeout_status__x_running" model="ir.model.fields">
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="name">x_running</field>
+        <field name="field_description">Running</field>
+        <field name="help">Set by the Start button; while it is set, the button shown is Continue.</field>
+        <field name="ttype">boolean</field>
+    </record>
+    <record id="field_x_dm_wipeout_status__x_stage" model="ir.model.fields">
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="name">x_stage</field>
+        <field name="field_description">Current Step</field>
+        <field name="help">Step index (starting at 0) in the STEP list of action_wipeout_execute.</field>
+        <field name="ttype">integer</field>
+    </record>
+    <record id="field_x_dm_wipeout_status__x_position" model="ir.model.fields">
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="name">x_position</field>
+        <field name="field_description">Position in Step</field>
+        <field name="help">ID of the last record processed by the current step (0 = not started).</field>
+        <field name="ttype">integer</field>
+    </record>
+    <record id="field_x_dm_wipeout_status__x_amount" model="ir.model.fields">
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="name">x_amount</field>
+        <field name="field_description">Processed in This Step</field>
+        <field name="help">Number of records processed by the current step (for the notes).</field>
+        <field name="ttype">integer</field>
+    </record>
+    <record id="field_x_dm_wipeout_status__x_seed" model="ir.model.fields">
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="name">x_seed</field>
+        <field name="field_description">Random Seed</field>
+        <field name="ttype">integer</field>
+    </record>
+    <record id="field_x_dm_wipeout_status__x_save_product" model="ir.model.fields">
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="name">x_save_product</field>
+        <field name="field_description">Kept Products (template IDs)</field>
+        <field name="help">Random 0.5% sample plus products still used by other data.</field>
+        <field name="ttype">text</field>
+    </record>
+    <record id="field_x_dm_wipeout_status__x_save_contact" model="ir.model.fields">
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="name">x_save_contact</field>
+        <field name="field_description">Kept Contacts (IDs)</field>
+        <field name="help">Random 5% sample plus contacts still used by other data.</field>
+        <field name="ttype">text</field>
+    </record>
+    <record id="field_x_dm_wipeout_status__x_rejected" model="ir.model.fields">
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="name">x_rejected</field>
+        <field name="field_description">Refused by Odoo (per model)</field>
+        <field name="help">model=id,id;... records that cannot be deleted, so they are not retried forever.</field>
+        <field name="ttype">text</field>
+    </record>
+    <record id="field_x_dm_wipeout_status__x_automation" model="ir.model.fields">
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="name">x_automation</field>
+        <field name="field_description">Paused Automation Rules (IDs)</field>
+        <field name="help">Paused by the Start button and before every deletion/anonymisation step (rules that became active again mid-process), switched on again in the restore step, before the random stock.</field>
+        <field name="ttype">text</field>
+    </record>
+    <record id="field_x_dm_wipeout_status__x_cron_active" model="ir.model.fields">
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="name">x_cron_active</field>
+        <field name="field_description">Automation Rules Scheduled Action Active at Start</field>
+        <field name="help">State of "Automation Rules: check and execute" before the automation rules are paused; set back in the restore step and at the end of the process (cron_automation_revert).</field>
+        <field name="ttype">boolean</field>
+    </record>
+    <record id="field_x_dm_wipeout_status__x_memo" model="ir.model.fields">
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="name">x_memo</field>
+        <field name="field_description">Notes</field>
+        <field name="ttype">text</field>
+    </record>
+    <record id="field_x_dm_wipeout_status__x_summary" model="ir.model.fields">
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="name">x_summary</field>
+        <field name="field_description">Summary</field>
+        <field name="help">Preview / status, rebuilt every time the menu is opened.</field>
+        <field name="ttype">html</field>
+    </record>
+    <record id="field_x_dm_wipeout_status__x_start" model="ir.model.fields">
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="name">x_start</field>
+        <field name="field_description">Started</field>
+        <field name="ttype">datetime</field>
+    </record>
+</odoo>

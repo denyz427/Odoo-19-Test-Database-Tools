@@ -1,0 +1,300 @@
+# Indonesian translation of the module dm_data_wipeout_nuke.
+# Shown to users whose language is Indonesian (Bahasa Indonesia); everyone else sees the English text.
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_execute
+msgid "DM Data Wipeout: run / continue"
+msgstr "DM Data Wipeout: jalankan / lanjutkan"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_inspect_db
+msgid "DM Data Wipeout: check test database"
+msgstr "DM Data Wipeout: periksa database uji"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_library
+msgid "DM Data Wipeout: shared library"
+msgstr "DM Data Wipeout: pustaka bersama"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_start
+msgid "DM Data Wipeout: start"
+msgstr "DM Data Wipeout: mulai"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_acct_bank
+msgid "DM Data Wipeout: dummy bank account numbers"
+msgstr "DM Data Wipeout: nomor rekening bank dummy"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_admin
+msgid "DM Data Wipeout: make the uploader administrator of all apps"
+msgstr "DM Data Wipeout: jadikan pengunggah administrator semua aplikasi"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_attachment
+msgid "DM Data Wipeout: delete files in the chatter attachment box"
+msgstr "DM Data Wipeout: hapus berkas di kotak lampiran chatter"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_company
+msgid "DM Data Wipeout: dummy company data, POS receipt headers & document letterheads"
+msgstr "DM Data Wipeout: data perusahaan, header struk POS & kop dokumen dummy"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_contact
+msgid "DM Data Wipeout: keep 5% of contacts"
+msgstr "DM Data Wipeout: sisakan 5% kontak"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_document
+msgid "DM Data Wipeout: delete Documents files & Sign requests"
+msgstr "DM Data Wipeout: hapus berkas Dokumen & permintaan Sign"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_employee
+msgid "DM Data Wipeout: dummy employee names & delete personal data"
+msgstr "DM Data Wipeout: nama karyawan dummy & hapus data pribadi"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_expense
+msgid "DM Data Wipeout: delete Expenses"
+msgstr "DM Data Wipeout: hapus pengeluaran (Expenses)"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_journal
+msgid "DM Data Wipeout: delete all journal entries (invoices, bills, entries, bank statements)"
+msgstr "DM Data Wipeout: hapus semua jurnal (faktur, tagihan, entri, mutasi bank)"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_journal_delta
+msgid "DM Data Wipeout: delete exchange difference & cash basis entries"
+msgstr "DM Data Wipeout: hapus jurnal selisih kurs & basis kas"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_listing_inspect
+msgid "DM Data Wipeout: list of items to check manually"
+msgstr "DM Data Wipeout: daftar yang perlu diperiksa manual"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_lock_date
+msgid "DM Data Wipeout: clear accounting lock dates"
+msgstr "DM Data Wipeout: kosongkan tanggal kunci akuntansi"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_manufacturing
+msgid "DM Data Wipeout: delete manufacturing orders, repairs, landed costs & blanket orders"
+msgstr "DM Data Wipeout: hapus order produksi, perbaikan, biaya pendaratan & blanket order"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_media
+msgid "DM Data Wipeout: delete CRM, Calendar, Tasks, Planning, Surveys, Knowledge, Events & Recruitment content"
+msgstr "DM Data Wipeout: hapus isi CRM, Kalender, Tugas, Perencanaan, Survei, Pengetahuan, Acara & Rekrutmen"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_message
+msgid "DM Data Wipeout: delete history (chatter, notes, activities, Discuss)"
+msgstr "DM Data Wipeout: hapus riwayat (chatter, catatan, aktivitas, Diskusi)"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_payment
+msgid "DM Data Wipeout: delete customer & vendor payments"
+msgstr "DM Data Wipeout: hapus pembayaran pelanggan & vendor"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_pos
+msgid "DM Data Wipeout: delete POS transactions & DM Transaction Seal records"
+msgstr "DM Data Wipeout: hapus transaksi POS & catatan Segel Transaksi"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_product
+msgid "DM Data Wipeout: keep 0.5% of products"
+msgstr "DM Data Wipeout: sisakan 0,5% produk"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_purchase
+msgid "DM Data Wipeout: delete RFQs & purchase orders"
+msgstr "DM Data Wipeout: hapus RFQ & purchase order"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_rand_contact
+msgid "DM Data Wipeout: anonymise all remaining contacts"
+msgstr "DM Data Wipeout: samarkan semua kontak tersisa"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_restore
+msgid "DM Data Wipeout: re-enable automation rules"
+msgstr "DM Data Wipeout: aktifkan lagi aturan otomatis"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_sales
+msgid "DM Data Wipeout: delete quotations & sales orders"
+msgstr "DM Data Wipeout: hapus penawaran & sales order"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_stock
+msgid "DM Data Wipeout: delete deliveries, receipts, internal transfers & stock"
+msgstr "DM Data Wipeout: hapus pengiriman, penerimaan, transfer internal & stok"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_stock_rand
+msgid "DM Data Wipeout: random stock 0-100 per warehouse"
+msgstr "DM Data Wipeout: stok acak 0-100 per gudang"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_user
+msgid "DM Data Wipeout: dummy user names, emails, logins & passwords"
+msgstr "DM Data Wipeout: nama, email, login & kata sandi user dummy"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_wizard
+msgid "DM Data Wipeout: delete temporary wizard data"
+msgstr "DM Data Wipeout: hapus data wizard sementara"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_amount
+msgid "Processed in This Step"
+msgstr "Diproses di Langkah Ini"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_automation
+msgid "Paused Automation Rules (IDs)"
+msgstr "Aturan Otomatis Dijeda (ID)"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_cron_active
+msgid "Automation Rules Scheduled Action Active at Start"
+msgstr "Tugas Terjadwal Aturan Otomatis Aktif Saat Mulai"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_memo
+msgid "Notes"
+msgstr "Catatan"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_name
+msgid "Name"
+msgstr "Nama"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_position
+msgid "Position in Step"
+msgstr "Posisi dalam Langkah"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_rejected
+msgid "Refused by Odoo (per model)"
+msgstr "Ditolak Odoo (per model)"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_running
+msgid "Running"
+msgstr "Sedang Berjalan"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_save_contact
+msgid "Kept Contacts (IDs)"
+msgstr "Kontak Disimpan (ID)"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_save_product
+msgid "Kept Products (template IDs)"
+msgstr "Produk Disimpan (ID templat)"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_seed
+msgid "Random Seed"
+msgstr "Benih Acak"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_stage
+msgid "Current Step"
+msgstr "Langkah Saat Ini"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_start
+msgid "Started"
+msgstr "Dimulai"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_summary
+msgid "Summary"
+msgstr "Ringkasan"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,help:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_amount
+msgid "Number of records processed by the current step (for the notes)."
+msgstr "Jumlah record yang sudah diproses langkah saat ini (untuk catatan)."
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,help:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_automation
+msgid "Paused by the Start button and before every deletion/anonymisation step (rules that became active again mid-process), switched on again in the restore step, before the random stock."
+msgstr "Dijeda tombol Mulai dan sebelum setiap langkah penghapusan/penyamaran (aturan yang aktif lagi di tengah proses), diaktifkan lagi di langkah pulihkan, sebelum stok acak."
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,help:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_cron_active
+msgid "State of \"Automation Rules: check and execute\" before the automation rules are paused; set back in the restore step and at the end of the process (cron_automation_revert)."
+msgstr "Keadaan \"Automation Rules: check and execute\" sebelum aturan otomatis dijeda; dikembalikan di langkah pulihkan dan di akhir proses (cron_automation_revert)."
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,help:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_position
+msgid "ID of the last record processed by the current step (0 = not started)."
+msgstr "ID record terakhir yang sudah diproses langkah saat ini (0 = belum mulai)."
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,help:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_rejected
+msgid "model=id,id;... records that cannot be deleted, so they are not retried forever."
+msgstr "model=id,id;... record yang tidak bisa dihapus, supaya tidak dicoba terus."
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,help:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_running
+msgid "Set by the Start button; while it is set, the button shown is Continue."
+msgstr "Diisi tombol Mulai; selama terisi, tombol yang tampil adalah Lanjutkan."
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,help:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_save_contact
+msgid "Random 5% sample plus contacts still used by other data."
+msgstr "Sampel acak 5% ditambah kontak yang masih dipakai data lain."
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,help:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_save_product
+msgid "Random 0.5% sample plus products still used by other data."
+msgstr "Sampel acak 0,5% ditambah produk yang masih dipakai data lain."
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,help:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_stage
+msgid "Step index (starting at 0) in the STEP list of action_wipeout_execute."
+msgstr "Urutan langkah (mulai 0) di daftar STEP pada action_wipeout_execute."
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,help:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_summary
+msgid "Preview / status, rebuilt every time the menu is opened."
+msgstr "Pratinjau / status, disusun ulang setiap kali menu dibuka."
+
+#. module: dm_data_wipeout_nuke
+#: model_terms:ir.ui.view,arch_db:dm_data_wipeout_nuke.view_wipeout_status_form
+msgid "Start Deleting Data"
+msgstr "Mulai Hapus Data"
+
+#. module: dm_data_wipeout_nuke
+#: model_terms:ir.ui.view,arch_db:dm_data_wipeout_nuke.view_wipeout_status_form
+msgid "PERMANENTLY DELETE data in this test database: all transactions and history, 99.5% of products, 95% of contacts, then anonymise personal data and uninstall this module. The process cannot be undone. Continue?"
+msgstr "HAPUS PERMANEN data di database uji ini: semua transaksi dan riwayat, 99,5% produk, 95% kontak, lalu menyamarkan data pribadi dan mencopot modul ini. Proses tidak bisa dibatalkan. Lanjutkan?"
+
+#. module: dm_data_wipeout_nuke
+#: model_terms:ir.ui.view,arch_db:dm_data_wipeout_nuke.view_wipeout_status_form
+msgid "Continue"
+msgstr "Lanjutkan"
+
+#. module: dm_data_wipeout_nuke
+#: model_terms:ir.ui.view,arch_db:dm_data_wipeout_nuke.view_wipeout_status_form
+msgid "Close"
+msgstr "Tutup"

@@ -1,0 +1,92 @@
+<section class="container py-4">
+    <h1>Wipe &amp; Anonymize Test DB</h1>
+    <p class="lead">Turns a copy of a real database into a small, anonymous test database. It is for administrators who
+        want a test copy without real transactions or personal data.</p>
+
+    <div class="alert alert-danger">
+        <strong>Warning:</strong> this module permanently deletes and overwrites data on purpose, and this cannot be
+        undone. It is for a copy of a database used for testing only. Never import it on a production database.
+    </div>
+
+    <h2>The problem it solves</h2>
+    <ul>
+        <li>A copy of a real database used for testing, training or support holds every transaction and the real personal data of customers, suppliers and employees: it is large, slow to copy and should not be handed to others as it is.</li>
+        <li>Clearing it by hand is slow, because Odoo does not let posted journal entries or done transfers simply be deleted.</li>
+    </ul>
+
+    <h2>What it does</h2>
+    <ul>
+        <li>It checks that the database is a test copy: the database address must contain &quot;test&quot; and Odoo must
+            have marked the database as neutralized. On any other database the import is cancelled and nothing changes.
+            The check runs again before every step.</li>
+        <li>It deletes all transactions and history: chatter messages and activities, POS orders, expenses, payments,
+            journal entries and invoices, sales and purchase orders, transfers and stock moves, manufacturing and repair
+            orders, Documents files, Sign requests, CRM leads, calendar events, tasks and more, when those apps are installed.</li>
+        <li>It deletes the other products (with their Bills of Materials) and contacts. It keeps a random 0.5% of the
+            products and 5% of the contacts, plus products created by apps, company, user and employee contacts, and
+            everything that remaining data still uses. Files attached in the chatter of the remaining records are deleted.</li>
+        <li>It makes personal data anonymous. Contact names, streets and cities are shuffled between contacts, phone
+            digits are randomised, emails become <code>contact&lt;id&gt;@example.com</code> and tax IDs a dummy number.
+            Bank accounts, user and employee data, the company address and logo, and POS receipt
+            headers and footers are replaced or emptied. Every employee gets the same dummy salary.</li>
+        <li>Other users get the login <code>user&lt;id&gt;@example.com</code> and the password <code>0</code>. The user
+            who imported the module and the user who runs it keep their own login and password.</li>
+        <li>Each remaining storable product gets a random stock of 0 to 100 per warehouse. Tracked products get lots or
+            serial numbers named <code>TEST-...</code>.</li>
+        <li>The user who imported the module becomes an administrator of all apps. When User Access Control
+            (<code>dm_access_control</code>) is installed, its restricting groups are removed from that user.</li>
+        <li>At the end it lists what to check by hand (Sign templates, email templates, system parameters that look like
+            keys), uninstalls itself and shows a summary.</li>
+    </ul>
+
+    <h2>Where you find it</h2>
+    <ul>
+        <li>Menu <strong>Settings &gt; DM Data Wipeout (NUKE)</strong>, for users with the Access Rights group.</li>
+        <li>A dialog with a preview of what will be deleted and kept, and the buttons <strong>Start Deleting Data</strong>,
+            <strong>Continue</strong> and <strong>Close</strong>.</li>
+    </ul>
+
+    <h2>How to set it up</h2>
+    <ol>
+        <li>Duplicate the production database &quot;For testing purposes&quot;, at an address that contains &quot;test&quot;.</li>
+        <li>Import the module on that test database.</li>
+        <li>Open <strong>Settings &gt; DM Data Wipeout (NUKE)</strong>, read the preview, press <strong>Start Deleting Data</strong> and confirm.</li>
+        <li>Keep the browser tab open (&quot;Step X of 27&quot;). If it stops, open the menu again and press <strong>Continue</strong>.</li>
+        <li>When <strong>DONE</strong> appears, reload the page (F5).</li>
+    </ol>
+
+    <h2>What it needs</h2>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr><td>Odoo version</td><td>19.0</td></tr>
+            <tr><td>Edition</td><td>Community and Enterprise</td></tr>
+            <tr><td>Odoo apps it depends on</td><td>None beyond the Odoo base. Every other app is used only when it is installed.</td></tr>
+            <tr><td>Other modules of this author</td><td>Handles their data when installed: POS Transaction Seal (<code>dm_transaction_seal</code>),
+                User Access Control (<code>dm_access_control</code>), POS Receipt Layout (<code>dm_receipt</code>),
+                Op. Type Warehouse Audit (<code>dm_operation_type_warehouse_audit</code>) and
+                Invoice Dot Matrix &amp; PDF (<code>dm_invoice_do_format</code>).</td></tr>
+            <tr><td>Anything outside Odoo</td><td>Nothing</td></tr>
+            <tr><td>Odoo Online</td><td>Yes: an importable data module (no Python files)</td></tr>
+        </tbody>
+    </table>
+
+    <h2>What it adds and what an uninstall removes</h2>
+    <p>It adds one status record (model <code>x_dm_wipeout_status</code>), its access rights, server actions, one dialog
+        and one menu. All of it is removed when the module uninstalls itself. Deleted data does not come back.</p>
+
+    <h2>Good to know</h2>
+    <ul>
+        <li>Automation rules are paused during the deletion and switched on again before the random stock is added.</li>
+        <li>Accounting lock dates are cleared. Entries up to a Hard Lock Date cannot be deleted; the preview warns about it.</li>
+        <li>For other users, two-factor secrets, passkeys and API keys are removed, and the option that forces two-factor
+            authentication is switched off.</li>
+        <li>Contact internal references, the company name and configuration (sales teams, projects, warehouses, email templates) stay.</li>
+        <li>Posted and done documents are deleted without Odoo&#39;s normal checks. Records Odoo still refuses to delete are
+            skipped and listed in the notes.</li>
+        <li>The notes of every step are also written to the server log (developer mode: Settings &gt; Technical &gt; Database Structure &gt; Logging). They contain logins and record IDs.</li>
+        <li>If other module operations are pending, it cannot uninstall itself yet: the last notice names them.</li>
+    </ul>
+
+    <h2>Languages</h2>
+    <p>English. Screens are also shown in Bahasa Indonesia for users with that language.</p>
+</section>

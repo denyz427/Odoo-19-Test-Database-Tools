@@ -1,0 +1,81 @@
+<section class="container py-4">
+    <h1>Test DB Password Reset</h1>
+    <p class="lead">After a copy of the real database is made for testing, testers need to sign in as many different users.
+        This module gives every user the same password and clears every employee PIN (attendance kiosk and Point of Sale cashier switch) on that test copy, then removes itself.</p>
+
+    <div class="alert alert-danger">
+        <strong>Warning:</strong> this module overwrites data on purpose. It changes the password of every other user and
+        clears every employee PIN, and this cannot be undone. It is for a copy of a database used for testing only.
+        Never import it on a production database.
+    </div>
+
+    <h2>The problem it solves</h2>
+    <ul>
+        <li>Testers on a copy of a real database must sign in as different users to check their screens and rights, but they do not know those users' passwords.</li>
+        <li>The copy also keeps the real passwords and employee PINs, so they still work there. Changing them one user at a time takes long.</li>
+    </ul>
+
+    <h2>What it does</h2>
+    <ul>
+        <li>It checks that the database is a test copy. The database address must contain the word &quot;test&quot; and
+            Odoo must have marked the database as neutralized (a duplicate made &quot;For testing purposes&quot;).
+            On any other database the import is cancelled and nothing changes.</li>
+        <li>It shows a preview: how many users get the new password (active and archived) and how many employees lose their PIN.</li>
+        <li>It gives every internal and portal user, active and archived, the password you type (default <code>a</code>).</li>
+        <li>The password of the user who runs it is not changed. Odoo&#39;s system users (OdooBot, Public user, Portal template) are not changed either.</li>
+        <li>Logins stay the same. Only the password changes.</li>
+        <li>It clears the PIN of every employee (used by the attendance kiosk and the POS cashier switch), in all companies.</li>
+        <li>When all users are done, it uninstalls itself and shows a <strong>DONE</strong> notification.</li>
+    </ul>
+
+    <h2>Where you find it</h2>
+    <ul>
+        <li>Menu <strong>Settings &gt; DM Reset Passwords &amp; PINs</strong>, for users with the Access Rights group.</li>
+        <li>A dialog with the preview, the field <strong>New Password</strong> and the buttons <strong>Change All</strong>,
+            <strong>Continue</strong> and <strong>Close</strong>.</li>
+    </ul>
+
+    <h2>How to set it up</h2>
+    <ol>
+        <li>Duplicate the production database &quot;For testing purposes&quot;, at an address that contains &quot;test&quot;.</li>
+        <li>Import the module on that test database as an administrator.</li>
+        <li>Open <strong>Settings &gt; DM Reset Passwords &amp; PINs</strong> and read the preview.</li>
+        <li>Type the password in <strong>New Password</strong> (it shows <code>a</code> every time the menu is opened), press <strong>Change All</strong> and confirm.</li>
+        <li>Keep the browser tab open. Progress notifications follow each other until <strong>DONE</strong>. Then reload the page (F5).</li>
+    </ol>
+
+    <h2>What it needs</h2>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr><td>Odoo version</td><td>19.0</td></tr>
+            <tr><td>Edition</td><td>Community and Enterprise</td></tr>
+            <tr><td>Odoo apps it depends on</td><td>None beyond the Odoo base. Employees is used when installed.</td></tr>
+            <tr><td>Other modules of this author</td><td>None</td></tr>
+            <tr><td>Anything outside Odoo</td><td>Nothing</td></tr>
+            <tr><td>Odoo Online</td><td>Yes: an importable data module (no Python files)</td></tr>
+        </tbody>
+    </table>
+
+    <h2>What it adds and what an uninstall removes</h2>
+    <p>It adds one status record (model <code>x_dm_replace_password_status</code>) that holds the typed password and the
+        progress, its access rights, a few server actions, one dialog and one menu. All of it is removed when the module
+        uninstalls itself. The passwords and PINs that were changed are not restored.</p>
+
+    <h2>Good to know</h2>
+    <ul>
+        <li>The work runs in short rounds driven by the browser, so the tab must stay open. If it stops, open the menu
+            again and press <strong>Continue</strong>: it goes on from where it stopped.</li>
+        <li>When the password is shorter than the minimum length set in Odoo, the minimum is lowered for this change only
+            and then set back (when the Odoo password policy is in use).</li>
+        <li>Until the module uninstalls itself, the typed password is stored as plain text in the status record. Users of
+            the Access Rights group can read it during that time.</li>
+        <li>The check reads the database address saved by Odoo. A test database opened through an address without
+            &quot;test&quot; is refused until an administrator signs in through an address with &quot;test&quot;.</li>
+        <li>PINs are cleared only when the Employees app is installed. Without it the preview shows 0 employees.</li>
+        <li>Two-factor authentication is not switched off. A user who has it still needs their code to sign in.</li>
+        <li>The test database check runs again when the menu opens, when a button is pressed and before every round.</li>
+    </ul>
+
+    <h2>Languages</h2>
+    <p>English. Screens are also shown in Bahasa Indonesia for users with that language.</p>
+</section>
