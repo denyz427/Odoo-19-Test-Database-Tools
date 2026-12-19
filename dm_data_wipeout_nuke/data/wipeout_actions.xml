@@ -32,7 +32,7 @@ STEP = [
     ('expense', 'Expenses deleted'),
     ('journal_delta', 'Exchange difference & cash basis entries deleted'),
     ('payment', 'Customer & vendor payments (with their entries) deleted'),
-    ('journal', 'Other journal entries, e-Faktur documents & bank statements deleted'),
+    ('journal', 'Other journal entries, %s & bank statements deleted' % ('e-Faktur documents' if tools['exists_model']('l10n_id_efaktur_coretax.document') else 'country-specific tax documents')),
     ('sales', 'Quotations & sales orders deleted'),
     ('purchase', 'RFQs & purchase orders deleted'),
     ('stock', 'Transfers, stock moves & stock quantities deleted'),
@@ -234,19 +234,28 @@ else:
     ]
     items = ''.join(['<li>%s: %s</li>' % (title, count) for title, count in removed if count])
     part.append(("<p><b>Dihapus semua:</b></p><ul>%s</ul>" if indonesian else '<p><b>Deleted entirely:</b></p><ul>%s</ul>') % (items or ("<li>(tidak ada)</li>" if indonesian else '<li>(none)</li>')))
+    # Each language formats its own text: the English one has two more placeholders (the national-ID and tax-status wording).
+    summary_head = (product, tools['amount_sample'](product, 5), contact, tools['amount_sample'](contact, 50))
+    summary_tail = (compute('res.users', []), compute('hr.employee', []), compute('res.partner.bank', []),
+                    compute('base.automation', [('active', '=', True)]))
+    summary_id_args = summary_head + summary_tail
+    summary_en_args = summary_head + (
+        'NIK, NIB' if tools['exists_field']('res.partner', 'l10n_id_nik') else 'national ID and registration fields',
+        'PKP tick' if tools['exists_field']('res.partner', 'l10n_id_pkp') else 'country-specific tax status',
+    ) + summary_tail
     part.append(
-        ("<p><b>Produk:</b> %s templat aktif; disimpan %s acak (0,5%%) + produk bawaan aplikasi (mis. kategori pengeluaran, tip POS) + yang masih dipakai data lain (aplikasi lain, modul kustom, pengaturan). Sisanya dihapus, termasuk yang diarsipkan, beserta Bill of Materials-nya dan data yang ikut terhapus bersamanya (mis. indeks dan daftar harga per lokasi modul kustom). Stok produk tersisa diisi acak 0-100 di setiap gudang setelah aturan otomatis aktif lagi, jadi modul lain (mis. daftar gudang produk) ikut mencatatnya.</p><p><b>Kontak:</b> %s aktif; disimpan %s acak (5%%) + kontak perusahaan, user, karyawan, dan yang masih dipakai data lain. Semua kontak tersisa disamarkan (nama, alamat, telepon, email, NIK, NIB, jabatan, situs, catatan, foto; NPWP diganti NPWP dummy, centang PKP tetap); kode pelanggan (Referensi) tetap.</p><p><b>User</b> (%s): nama & tanda tangan dummy; email, login, dan kata sandi \"0\" (2FA, kewajiban 2FA, passkey, kunci API, login Odoo.com, dan log perangkat login dilepas / dihapus) kecuali user pengunggah modul. <b>Karyawan</b> (%s): nama dummy, gaji dummy, foto & data pribadi (dokumen identitas, PIN, data keluarga, catatan) dikosongkan. <b>Rekening bank</b> (%s): nomor dummy, nama pemegang dikosongkan. <b>Perusahaan</b>: nama tetap; NPWP, alamat, telepon dummy; data lain dikosongkan. Header struk POS dan kop dokumen diganti, footer struk & footer dokumen per gudang dikosongkan, logo dihapus.</p><p>%s aturan otomatis dijeda selama penghapusan dan penyamaran (juga yang aktif lagi di tengah proses), lalu diaktifkan lagi sebelum stok acak diisi. Setelah selesai, pengunggah dijadikan administrator semua aplikasi dan modul ini mencopot dirinya sendiri. Catatan proses, termasuk record yang tidak bisa dihapus beserta alasannya, tetap tersimpan sesudahnya di Pengaturan > Teknis > Struktur Database > Logging (mode pengembang).</p>" if indonesian else '<p><b>Products:</b> %s active templates; %s random ones kept (0.5%%) + products created by apps (e.g. expense '
+        ("<p><b>Produk:</b> %s templat aktif; disimpan %s acak (0,5%%) + produk bawaan aplikasi (mis. kategori pengeluaran, tip POS) + yang masih dipakai data lain (aplikasi lain, modul kustom, pengaturan). Sisanya dihapus, termasuk yang diarsipkan, beserta Bill of Materials-nya dan data yang ikut terhapus bersamanya (mis. indeks dan daftar harga per lokasi modul kustom). Stok produk tersisa diisi acak 0-100 di setiap gudang setelah aturan otomatis aktif lagi, jadi modul lain (mis. daftar gudang produk) ikut mencatatnya.</p><p><b>Kontak:</b> %s aktif; disimpan %s acak (5%%) + kontak perusahaan, user, karyawan, dan yang masih dipakai data lain. Semua kontak tersisa disamarkan (nama, alamat, telepon, email, NIK, NIB, jabatan, situs, catatan, foto; NPWP diganti NPWP dummy, centang PKP tetap); kode pelanggan (Referensi) tetap.</p><p><b>User</b> (%s): nama & tanda tangan dummy; email, login, dan kata sandi \"0\" (2FA, kewajiban 2FA, passkey, kunci API, login Odoo.com, dan log perangkat login dilepas / dihapus), kecuali user pengunggah modul dan user yang menjalankan proses ini. <b>Karyawan</b> (%s): nama dummy, gaji dummy, foto & data pribadi (dokumen identitas, PIN, data keluarga, catatan) dikosongkan. <b>Rekening bank</b> (%s): nomor dummy, nama pemegang dikosongkan. <b>Perusahaan</b>: nama tetap; NPWP, alamat, telepon dummy; data lain dikosongkan. Header struk POS dan kop dokumen diganti, footer struk & footer dokumen per gudang dikosongkan, logo dihapus.</p><p>%s aturan otomatis dijeda selama penghapusan dan penyamaran (juga yang aktif lagi di tengah proses), lalu diaktifkan lagi sebelum stok acak diisi. Setelah selesai, pengunggah dijadikan administrator semua aplikasi dan modul ini mencopot dirinya sendiri. Catatan proses, termasuk record yang tidak bisa dihapus beserta alasannya, tetap tersimpan sesudahnya di Pengaturan > Teknis > Struktur Database > Logging (mode pengembang).</p>" % summary_id_args if indonesian else '<p><b>Products:</b> %s active templates; %s random ones kept (0.5%%) + products created by apps (e.g. expense '
         'categories, POS tips) + those still used by other data (other apps, custom modules, configuration). '
         'The rest is deleted, including archived ones, with their Bills of Materials and the data deleted along with '
         'them (e.g. the index and per-location pricelists of custom modules). The remaining products get random stock '
         '0-100 in every warehouse after the automation rules are on again, so other modules (e.g. the product '
         'warehouse list) record it too.</p>'
         '<p><b>Contacts:</b> %s active; %s random ones kept (5%%) + company contacts, users, employees, and those still '
-        'used by other data. All remaining contacts are anonymised (name, address, phone, email, NIK, NIB, job position, '
-        'website, notes, photo; Tax ID replaced by a dummy Tax ID, PKP tick kept); customer codes (Reference) are kept.</p>'
+        'used by other data. All remaining contacts are anonymised (name, address, phone, email, %s, job position, '
+        'website, notes, photo; Tax ID replaced by a dummy Tax ID, %s kept); customer codes (Reference) are kept.</p>'
         '<p><b>Users</b> (%s): dummy name & signature; email, login, and password "0" (2FA, 2FA enforcement, '
-        'passkeys, API keys, Odoo.com login, and login device logs removed) except the user who uploaded the '
-        'module. <b>Employees</b> (%s): dummy name, dummy salary, photo & personal data (ID documents, PIN, family '
+        'passkeys, API keys, Odoo.com login, and login device logs removed), except for the user who uploaded the '
+        'module and the user who runs it. <b>Employees</b> (%s): dummy name, dummy salary, photo & personal data (ID documents, PIN, family '
         'data, notes) emptied. <b>Bank accounts</b> (%s): dummy number, holder name '
         'emptied. <b>Company</b>: name '
         'kept; Tax ID, address, phone dummy; other data emptied. POS receipt headers and document letterheads are replaced, '
@@ -255,10 +264,7 @@ else:
         'mid-process), then re-enabled before the random stock is filled. When done, the uploader '
         'is made administrator of all apps and this module uninstalls itself. The process notes, including the '
         'records that could not be deleted and why, stay afterwards in Settings > Technical > Database Structure > '
-        'Logging (developer mode).</p>')
-        % (product, tools['amount_sample'](product, 5), contact, tools['amount_sample'](contact, 50),
-           compute('res.users', []), compute('hr.employee', []), compute('res.partner.bank', []),
-           compute('base.automation', [('active', '=', True)])))
+        'Logging (developer mode).</p>' % summary_en_args))
     if tools['exists_field']('res.company', 'hard_lock_date'):
         for c in env['res.company'].with_context(active_test=False).search([('hard_lock_date', '!=', False)]):
             part.append(("<p><b>Perhatian:</b> %s punya Hard Lock Date %s; jurnal terposting sampai tanggal itu tidak bisa dihapus (aturan Odoo, tidak bisa dimatikan), jadi jurnal itu, pembayaran & sesi POS-nya, serta produk dan kontak yang dipakainya tetap ada.</p>" if indonesian else '<p><b>Warning:</b> %s has Hard Lock Date %s; posted entries up to that date cannot be '

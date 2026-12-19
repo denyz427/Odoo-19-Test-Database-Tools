@@ -498,8 +498,8 @@ action = {'done': result is None, 'amount': result or 0}
         <field name="state">code</field>
         <field name="code"><![CDATA[
 # Names and address columns are shuffled within each group of 300, so no real name or address stays whole.
-# A set NPWP becomes NPWP_DUMMY, never empty, and l10n_id_pkp is rewritten with it: Odoo recomputes PKP whenever
-# the NPWP is written, and dm_vat_pkp uses it for the default purchase tax.
+# A set Tax ID becomes TAX_ID_DUMMY, never empty, and l10n_id_pkp is rewritten with it: Odoo recomputes PKP whenever
+# the Tax ID is written.
 # ref is NOT changed: it holds dm_customer_supplier's customer codes for its reports.
 tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
 env = tools['env']
@@ -521,7 +521,7 @@ else:
     value = {}
     for p in group:
         value[p.id] = {'email': p.email if p.id == email_steady else 'contact%s@example.com' % p.id,
-                       'vat': tools['NPWP_DUMMY'] if p.vat else False, 'website': False, 'comment': False,
+                       'vat': tools['TAX_ID_DUMMY'] if p.vat else False, 'website': False, 'comment': False,
                        'image_1920': False}
     for column in ('l10n_id_nik', 'l10n_id_tku', 'l10n_id_buyer_document_number', 'company_registry', 'function'):
         if tools['exists_field']('res.partner', column):
@@ -530,6 +530,10 @@ else:
     if tools['exists_field']('res.partner', 'l10n_id_pkp'):
         for p in group:
             value[p.id]['l10n_id_pkp'] = p.l10n_id_pkp
+    # the VAT Registered tick of dm_vat_pkp follows the Tax ID: written back so a tick set by hand stays
+    if tools['exists_field']('res.partner', 'x_dm_vat_registered'):
+        for p in group:
+            value[p.id]['x_dm_vat_registered'] = p.x_dm_vat_registered
     # Words are shuffled per kind (company / person), then handed out by the original word counts.
     for kind in (True, False):
         member = group.filtered(lambda p: p.is_company == kind and p.name)
@@ -745,7 +749,7 @@ def without_logo(settings):
 
 
 company_ = env['res.company'].with_context(active_test=False).search([])
-value = {'vat': tools['NPWP_DUMMY'], 'street': tools['SLIP_DUMMY'], 'street2': False,
+value = {'vat': tools['TAX_ID_DUMMY'], 'street': tools['SLIP_DUMMY'], 'street2': False,
          'city': tools['CITY_DUMMY'], 'zip': tools['ZIPCODE_DUMMY'], 'phone': tools['PHONE_DUMMY']}
 for column in ('email', 'website', 'company_registry', 'logo', 'report_header', 'report_footer',
               'company_details', 'layout_background_image', 'invoice_terms', 'invoice_terms_html'):

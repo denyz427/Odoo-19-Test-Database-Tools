@@ -1,8 +1,8 @@
 {
     "name": "Wipe & Anonymize Test DB",
-    "version": "1.2.1",
+    "version": "1.3.0",
     "images": ["static/description/cover.png"],
-    "summary": "TEST databases only: deletes transactions, keeps a small sample of products and contacts, anonymizes personal data, then uninstalls itself",
+    "summary": "Wipe transactions on a neutralized test database, keep a small sample of products and contacts, anonymize personal data, then uninstall itself. Permanent",
     "category": "Administration",
     # Other apps are only used in server action code after an existence check: they must not be forced to install.
     "depends": ["base"],

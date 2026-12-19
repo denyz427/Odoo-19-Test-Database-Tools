@@ -1,7 +1,10 @@
 <section class="container py-4">
     <h1>Wipe &amp; Anonymize Test DB</h1>
-    <p class="lead">Turns a copy of a real database into a small, anonymous test database. It is for administrators who
-        want a test copy without real transactions or personal data.</p>
+    <p class="lead">Wipe &amp; Anonymize Test DB is an Odoo 19 app that deletes all transactions on a neutralized test
+        database, keeps a small sample of products and contacts, anonymizes personal data and then uninstalls itself,
+        all from one menu in Settings, so that a copy of a real database becomes a small, anonymous test database.</p>
+    <p>It is for administrators who want to clean a test database or scrub a copy before they hand it to a tester,
+        trainer or support partner. The deletion is permanent.</p>
 
     <div class="alert alert-danger">
         <strong>Warning:</strong> this module permanently deletes and overwrites data on purpose, and this cannot be
@@ -11,7 +14,7 @@
     <h2>The problem it solves</h2>
     <ul>
         <li>A copy of a real database used for testing, training or support holds every transaction and the real personal data of customers, suppliers and employees: it is large, slow to copy and should not be handed to others as it is.</li>
-        <li>Clearing it by hand is slow, because Odoo does not let posted journal entries or done transfers simply be deleted.</li>
+        <li>Clearing it by hand is slow, because Odoo does not let posted journal entries or done transfers be deleted.</li>
     </ul>
 
     <h2>What it does</h2>
@@ -24,11 +27,15 @@
             orders, Documents files, Sign requests, CRM leads, calendar events, tasks and more, when those apps are installed.</li>
         <li>It deletes the other products (with their Bills of Materials) and contacts. It keeps a random 0.5% of the
             products and 5% of the contacts, plus products created by apps, company, user and employee contacts, and
-            everything that remaining data still uses. Files attached in the chatter of the remaining records are deleted.</li>
+            everything that remaining data still uses. Files attached in the chatter of the remaining records are deleted,
+            except those of products, Documents, Knowledge, Sign templates, surveys, email templates and a few similar records.</li>
         <li>It makes personal data anonymous. Contact names, streets and cities are shuffled between contacts, phone
             digits are randomised, emails become <code>contact&lt;id&gt;@example.com</code> and tax IDs a dummy number.
             Bank accounts, user and employee data, the company address and logo, and POS receipt
             headers and footers are replaced or emptied. Every employee gets the same dummy salary.</li>
+        <li>The dummy names, address, phone and tax ID are plainly made up, for example &quot;1 Example Street&quot;
+            and &quot;Example City&quot;. When the user who runs it has Indonesian as language, they take an Indonesian
+            form instead (a 16-digit NPWP number and Indonesian names).</li>
         <li>Other users get the login <code>user&lt;id&gt;@example.com</code> and the password <code>0</code>. The user
             who imported the module and the user who runs it keep their own login and password.</li>
         <li>Each remaining storable product gets a random stock of 0 to 100 per warehouse. Tracked products get lots or
@@ -64,7 +71,7 @@
             <tr><td>Other modules of this author</td><td>Handles their data when installed: POS Transaction Seal (<code>dm_transaction_seal</code>),
                 User Access Control (<code>dm_access_control</code>), POS Receipt Layout (<code>dm_receipt</code>),
                 Op. Type Warehouse Audit (<code>dm_operation_type_warehouse_audit</code>) and
-                Invoice Dot Matrix &amp; PDF (<code>dm_invoice_do_format</code>).</td></tr>
+                Dot Matrix Invoice Print (<code>dm_invoice_do_format</code>).</td></tr>
             <tr><td>Anything outside Odoo</td><td>Nothing</td></tr>
             <tr><td>Odoo Online</td><td>Yes: an importable data module (no Python files)</td></tr>
         </tbody>
@@ -88,5 +95,33 @@
     </ul>
 
     <h2>Languages</h2>
-    <p>English. Screens are also shown in Bahasa Indonesia for users with that language.</p>
+    <p>English. Users whose Odoo language is Indonesian see the dialog, preview and messages in Indonesian. The step
+        titles in the progress messages are in English for everybody.</p>
+
+    <h2>Questions and answers</h2>
+    <dl>
+        <dt>Can I run it on my production database by mistake?</dt>
+        <dd>No. The import is cancelled and nothing changes unless the database address contains &quot;test&quot; and
+            Odoo has marked the database as neutralized (a duplicate made &quot;For testing purposes&quot;). The check
+            runs again before every step.</dd>
+        <dt>Can the deleted data be brought back?</dt>
+        <dd>No. Deletion and anonymization are permanent. Keep the production database or a backup if you need the
+            data.</dd>
+        <dt>Does it work on Odoo Online?</dt>
+        <dd>Yes. It is an importable data module without Python files, so it installs on Odoo Online, Odoo.sh and
+            on-premise.</dd>
+        <dt>Does it need Odoo Enterprise or another app?</dt>
+        <dd>No. It needs only the Odoo base and works on Community and Enterprise. Data of other apps is handled when
+            those apps are installed.</dd>
+        <dt>Which countries does it support?</dt>
+        <dd>It does not depend on a country. It also clears the Indonesian localization fields (such as NIK) and
+            deletes Indonesian e-Faktur documents when those exist.</dd>
+        <dt>What does it not do?</dt>
+        <dd>It does not delete configuration such as sales teams, projects, warehouses and email templates, does not
+            change contact internal references or the company name, and cannot delete entries up to a Hard Lock
+            Date.</dd>
+        <dt>What stays after it uninstalls itself?</dt>
+        <dd>Only the cleaned database and the step notes in the server log. Its menu, dialog, status record and server
+            actions are removed.</dd>
+    </dl>
 </section>

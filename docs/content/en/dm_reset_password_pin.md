@@ -1,10 +1,10 @@
-# Test Database: Reset All Passwords & Clear PINs (`dm_reset_password_pin`)
+# Reset Password on Test DB: All Passwords & Employee PINs (`dm_reset_password_pin`)
 
 | Item | Value |
 |---|---|
 | Technical name | `dm_reset_password_pin` |
-| Title shown in Apps | Test DB Password Reset |
-| Version | 1.1.1 |
+| Title shown in Apps | Reset Password on Test DB |
+| Version | 1.1.2 |
 | Depends on | `base` only (Employees `hr` and the password-length policy `auth_password_policy` are used only if installed) |
 | Type | Data module: 1 status model, 5 server actions, 1 form, 1 menu |
 | Author / License | denyz427 / Odoo Proprietary License v1.0 (OPL-1), file `LICENSE` |
@@ -19,7 +19,7 @@ The check runs **at every import** (as a `<function>` that runs the guard action
 1. the database address (system parameter `web.base.url`, e.g. `https://company-testing.odoo.com`) contains the word `test` (not case-sensitive); and
 2. the database is **neutralized** (system parameter `database.is_neutralized` is `1` or `true`; Odoo sets it on a duplicate made "For testing purposes"; a production database is never neutralized).
 
-If the check fails at import, Odoo cancels the **whole import** (the module is not installed, nothing changes). The error text starts with `CANCELLED: DM Reset Passwords & PINs may only run on a TEST database.` and lists the address (must contain "test") and whether the database is neutralized (`yes`/`NO`), ending with "No password or PIN was changed. If this module is already installed in this database, uninstall it now." Note: Odoo updates `web.base.url` each time an administrator logs in through that address. System parameters are read by searching `ir.config_parameter` records, because `get_param` no longer exists from Odoo saas-19.1.
+If the check fails at import, Odoo cancels the **whole import** (the module is not installed, nothing changes). The error text starts with `CANCELLED: DM Reset Passwords & PINs may only run on a TEST database.` and lists the address (must contain "test") and whether the database is neutralized (`yes`/`NO`), ending with "No password or PIN was changed. If this module is already installed in this database, uninstall it now." Note: Odoo updates `web.base.url` each time an administrator logs in through that address. System parameters are read by searching `ir.config_parameter` records, because `get_param` is not available from Odoo saas-19.1.
 
 ![Figure: flow of the password and PIN reset|62](img/password_flow.png)
 
@@ -66,6 +66,8 @@ All five are limited to group `base.group_erp_manager`. The library returns:
 - `notification(message, cont=True, kind='info', sticky=False)`: a `display_notification` client action with the title "DM Reset Passwords & PINs"; when `cont` is true, its `next` runs the action "run / continue" again.
 
 ## Messages
+The texts below are the English ones. Users whose Odoo language is Indonesian see the same messages in Indonesian.
+
 | When | Kind | Exact text |
 |---|---|---|
 | Not a test database (import, menu, buttons, every round) | Error | `CANCELLED: DM Reset Passwords & PINs may only run on a TEST database.`<br>`- Database address: <address, or (empty)> (must contain the word "test")`<br>`- Database neutralized (a "For testing purposes" duplicate): <yes or NO>`<br>`No password or PIN was changed. If this module is already installed in this database, uninstall it now.` |

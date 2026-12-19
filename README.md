@@ -11,7 +11,7 @@ purpose, which is why they are kept apart from the author's other modules.
 
 | Module | Name in Apps | What it does |
 |---|---|---|
-| `dm_reset_password_pin` | Test DB Password Reset | Gives every user the same password (default `a`, except the person running it) and clears every employee PIN, so testers can sign in as anyone. Then it uninstalls itself. |
+| `dm_reset_password_pin` | Reset Password on Test DB | Gives every user the same password (default `a`, except the person running it) and clears every employee PIN, so testers can sign in as anyone. Then it uninstalls itself. |
 | `dm_data_wipeout_nuke` | Wipe & Anonymize Test DB | Turns a copy of a real database into a small, anonymous test database: deletes all transactions and history, keeps a small sample of products (0.5 %) and contacts (5 %) plus what they still need, replaces personal data with dummy data, gives the remaining products a random stock, makes the person who imported it an administrator, then uninstalls itself. |
 
 ### The problems they solve
@@ -29,8 +29,7 @@ actions stored as data), so they can be imported on **Odoo Online** (SaaS) as we
 depends on another custom module, and both depend on `base` only: every other app is used only when it is installed.
 
 The same author also publishes *Odoo 19 Free Modules*, *Odoo 19 Paid Modules* (sold on the Odoo Apps store) and
-the printer app *DmPOS*, each in its own repository. This repository's commit history was taken over from the
-author's earlier combined repository: older commit messages can describe files that are not here.
+the printer app *DmPOS*, each in its own repository.
 
 ---
 

@@ -1,8 +1,8 @@
 {
-    "name": "Test DB Password Reset",
-    "version": "1.1.1",
+    "name": "Reset Password on Test DB",
+    "version": "1.1.2",
     "images": ["static/description/cover.png"],
-    "summary": "TEST databases only: one password for every user, every employee PIN cleared, then the module uninstalls itself",
+    "summary": "Test database password reset: give all other users one password, clear every employee PIN, then uninstall itself. Neutralized test databases only",
     "description": """
 For TEST databases only (the database address contains "test" and the database has been neutralized);
 on any other database the import of this module is cancelled.

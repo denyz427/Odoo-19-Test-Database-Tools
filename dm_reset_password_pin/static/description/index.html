@@ -1,7 +1,11 @@
 <section class="container py-4">
-    <h1>Test DB Password Reset</h1>
-    <p class="lead">After a copy of the real database is made for testing, testers need to sign in as many different users.
-        This module gives every user the same password and clears every employee PIN (attendance kiosk and Point of Sale cashier switch) on that test copy, then removes itself.</p>
+    <h1>Reset Password on Test DB</h1>
+    <p class="lead">Reset Password on Test DB is an Odoo 19 app that gives all other users of a neutralized test
+        database one password you choose and clears every employee PIN, from one menu in Settings, then uninstalls
+        itself, so that testers can sign in as any user of the test copy.</p>
+    <p>After a copy of the real database is made for testing, testers need to sign in as many different users. This app
+        resets all passwords on that test copy and clears the PINs used by the attendance kiosk and the Point of Sale
+        cashier switch.</p>
 
     <div class="alert alert-danger">
         <strong>Warning:</strong> this module overwrites data on purpose. It changes the password of every other user and
@@ -77,5 +81,27 @@
     </ul>
 
     <h2>Languages</h2>
-    <p>English. Screens are also shown in Bahasa Indonesia for users with that language.</p>
+    <p>English. Users whose Odoo language is Indonesian see the dialog and messages in Indonesian.</p>
+
+    <h2>Questions and answers</h2>
+    <dl>
+        <dt>Can it change the passwords of my production database by mistake?</dt>
+        <dd>No. The import is cancelled and nothing changes unless the database address contains &quot;test&quot; and
+            Odoo has marked the database as neutralized (a duplicate made &quot;For testing purposes&quot;).</dd>
+        <dt>Does it work on Odoo Online?</dt>
+        <dd>Yes. It is an importable data module without Python files, so it installs on Odoo Online, Odoo.sh and
+            on-premise.</dd>
+        <dt>Does it need Odoo Enterprise or another app?</dt>
+        <dd>No. It needs only the Odoo base and works on Community and Enterprise. Employee PINs are cleared when the
+            Employees app is installed.</dd>
+        <dt>What does it not do?</dt>
+        <dd>It does not change logins, your own password or the passwords of Odoo&#39;s system users, and it does not
+            switch off two-factor authentication.</dd>
+        <dt>Which countries and languages does it support?</dt>
+        <dd>It does not depend on a country. Its screens are in English, and in Indonesian for users whose language is
+            Indonesian.</dd>
+        <dt>What happens when it uninstalls itself?</dt>
+        <dd>Its menu, dialog, status record (with the typed password) and server actions are removed. The changed
+            passwords and cleared PINs are not restored.</dd>
+    </dl>
 </section>

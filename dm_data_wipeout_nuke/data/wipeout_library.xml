@@ -27,20 +27,34 @@ CONTEXT_DOCUMENT = {'_force_unlink': True, 'force_delete': True, 'tracking_disab
 CONTEXT_DATA = {'tracking_disable': True, 'mail_notrack': True, 'mail_create_nolog': True,
                 'active_test': False, 'no_vat_validation': True}
 
-# 16 digits not starting with 0: passes Odoo 19's NPWP validation, clearly fake.
-NPWP_DUMMY = '9999999999999999'
-SLIP_DUMMY = 'Jl. Contoh No. 1'
-CITY_DUMMY = 'Kota Contoh'
-ZIPCODE_DUMMY = '00000'
-PHONE_DUMMY = '021-0000000'
-NAME_FRONT = ['Adi', 'Agus', 'Andi', 'Ani', 'Bayu', 'Budi', 'Citra', 'Dedi', 'Dewa', 'Dian', 'Eka',
-              'Fajar', 'Fitri', 'Gita', 'Hadi', 'Hendra', 'Indah', 'Joko', 'Kartika', 'Lina', 'Maya',
-              'Nanda', 'Nur', 'Putri', 'Rina', 'Rudi', 'Sari', 'Sinta', 'Taufik', 'Tono', 'Wahyu',
-              'Wati', 'Yanto', 'Yuni']
-NAME_REAR = ['Saputra', 'Santoso', 'Wijaya', 'Pratama', 'Kusuma', 'Hidayat', 'Nugroho', 'Setiawan',
+# Plainly made-up dummies. Indonesian users keep the Indonesian look; 16 digits not starting with 0 pass
+# Odoo 19's NPWP validation.
+if indonesian:
+    TAX_ID_DUMMY = '9999999999999999'
+    TAX_LABEL = 'NPWP'
+    SLIP_DUMMY = 'Jl. Contoh No. 1'
+    CITY_DUMMY = 'Kota Contoh'
+    PHONE_DUMMY = '021-0000000'
+    NAME_FRONT = ['Adi', 'Agus', 'Andi', 'Ani', 'Bayu', 'Budi', 'Citra', 'Dedi', 'Dewa', 'Dian', 'Eka',
+                  'Fajar', 'Fitri', 'Gita', 'Hadi', 'Hendra', 'Indah', 'Joko', 'Kartika', 'Lina', 'Maya',
+                  'Nanda', 'Nur', 'Putri', 'Rina', 'Rudi', 'Sari', 'Sinta', 'Taufik', 'Tono', 'Wahyu',
+                  'Wati', 'Yanto', 'Yuni']
+    NAME_REAR = ['Saputra', 'Santoso', 'Wijaya', 'Pratama', 'Kusuma', 'Hidayat', 'Nugroho', 'Setiawan',
                  'Wibowo', 'Susanto', 'Halim', 'Gunawan', 'Purnomo', 'Lestari', 'Rahayu', 'Siregar',
                  'Harahap', 'Nasution', 'Tanjung', 'Hutapea', 'Sihombing', 'Situmorang', 'Permana',
                  'Firmansyah', 'Ramadhan', 'Kurniawan', 'Hartono', 'Salim', 'Utomo', 'Wahyudi']
+else:
+    TAX_ID_DUMMY = '0000000000'
+    TAX_LABEL = 'Tax ID'
+    SLIP_DUMMY = '1 Example Street'
+    CITY_DUMMY = 'Example City'
+    PHONE_DUMMY = '000-000-0000'
+    NAME_FRONT = ['Alba', 'Brin', 'Cori', 'Dalo', 'Elin', 'Fenn', 'Gavi', 'Hale', 'Iven', 'Jora', 'Kell',
+                  'Lumi', 'Mira', 'Nolo', 'Orla', 'Pema', 'Quin', 'Rilo', 'Sanu', 'Tavi']
+    NAME_REAR = ['Testerson', 'Sampleton', 'Exampleby', 'Dummington', 'Mockley', 'Placeholder', 'Fakeman',
+                 'Demoworth', 'Samplewood', 'Testfield', 'Examplesmith', 'Dummyfield', 'Mockford', 'Trialson',
+                 'Sandboxley']
+ZIPCODE_DUMMY = '00000'
 
 # References from data OWNED by the deleted record (deleted with it): they do not protect it. See shielded().
 OWNED_TARGET = {
@@ -323,9 +337,9 @@ def shielded(candidate, ignore=None):
 
 
 def name_dummy(number):
-    """Dummy person name; unique for every 1,020 consecutive numbers (number = record id)."""
+    """Dummy person name; unique for every len(NAME_FRONT) * len(NAME_REAR) consecutive numbers (number = record id)."""
     total = len(NAME_FRONT) * len(NAME_REAR)
-    k = (number * 211) % total  # 211 is coprime to 1,020, so every number within one cycle is unique
+    k = (number * 211) % total  # 211 is prime and divides neither total (1,020 or 300), so every number within one cycle is unique
     name = NAME_FRONT[k % len(NAME_FRONT)] + ' ' + NAME_REAR[k // len(NAME_FRONT)]
     if number >= total:
         name += ' ' + str(number // total + 1)
@@ -350,13 +364,13 @@ def rand_phone(state, number):
 
 def letterhead_document(company_):
     """Document letterhead of dm_invoice_do_format (max. 3 lines)."""
-    return '%s\nNPWP: %s\n%s, %s, Tel: %s' % (company_.name, NPWP_DUMMY, SLIP_DUMMY, CITY_DUMMY,
+    return '%s\n%s: %s\n%s, %s, Tel: %s' % (company_.name, TAX_LABEL, TAX_ID_DUMMY, SLIP_DUMMY, CITY_DUMMY,
                                                PHONE_DUMMY)
 
 
 def header_ticket(company_):
     """POS receipt header; dm_receipt reads the first line as the shop name."""
-    return '%s\nNPWP: %s\n%s, %s %s\nTel: %s' % (company_.name, NPWP_DUMMY, SLIP_DUMMY, CITY_DUMMY,
+    return '%s\n%s: %s\n%s, %s %s\nTel: %s' % (company_.name, TAX_LABEL, TAX_ID_DUMMY, SLIP_DUMMY, CITY_DUMMY,
                                                   ZIPCODE_DUMMY, PHONE_DUMMY)
 
 
@@ -371,7 +385,7 @@ def notification(message, cont=True, kind='info', sticky=False):
 
 action = {
     'env': env, 'MODULE': MODULE, 'CONTEXT_DOCUMENT': CONTEXT_DOCUMENT, 'CONTEXT_DATA': CONTEXT_DATA,
-    'NPWP_DUMMY': NPWP_DUMMY, 'SLIP_DUMMY': SLIP_DUMMY, 'CITY_DUMMY': CITY_DUMMY,
+    'TAX_ID_DUMMY': TAX_ID_DUMMY, 'SLIP_DUMMY': SLIP_DUMMY, 'CITY_DUMMY': CITY_DUMMY,
     'ZIPCODE_DUMMY': ZIPCODE_DUMMY, 'PHONE_DUMMY': PHONE_DUMMY,
     'status': status, 'inspect_db': inspect_db, 'inspect_step': inspect_step, 'uploader': uploader, 'exists_model': exists_model,
     'exists_field': exists_field, 'ids_default': ids_default, 'ids_choice': ids_choice, 'ids_to_text': ids_to_text,
