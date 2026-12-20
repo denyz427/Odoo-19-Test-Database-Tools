@@ -27,9 +27,10 @@ CONTEXT_DOCUMENT = {'_force_unlink': True, 'force_delete': True, 'tracking_disab
 CONTEXT_DATA = {'tracking_disable': True, 'mail_notrack': True, 'mail_create_nolog': True,
                 'active_test': False, 'no_vat_validation': True}
 
-# Plainly made-up dummies. Indonesian users keep the Indonesian look; 16 digits not starting with 0 pass
-# Odoo 19's NPWP validation.
-if indonesian:
+# Plainly made-up dummies, in one language for the whole run: the one Start stored (x_dummy_lang), Indonesian-style
+# when it is Indonesian; 16 digits not starting with 0 pass Odoo 19's NPWP validation.
+dummy_lang = env.ref(MODULE + '.status_wipeout').x_dummy_lang or env.context.get('lang') or ''
+if dummy_lang.startswith('id'):
     TAX_ID_DUMMY = '9999999999999999'
     TAX_LABEL = 'NPWP'
     SLIP_DUMMY = 'Jl. Contoh No. 1'
@@ -147,6 +148,14 @@ def ids_choice(name_model):
                         if isinstance(v, int):
                             result.append(v)
     return result
+
+
+def domain_sample_contact():
+    """Active contacts the random 5% is drawn from: company and user contacts are kept anyway. Start and the preview
+    both count with it."""
+    always = set(env['res.company'].with_context(active_test=False).search([]).partner_id.ids)
+    always |= set(env['res.users'].with_context(active_test=False).search([]).partner_id.ids)
+    return [('active', '=', True), ('id', 'not in', list(always))]
 
 
 def ids_to_text(ids):
@@ -301,7 +310,8 @@ def remove_following(name_model, domain, size, context_):
     count, failed, reason = delete(recs)
     if failed:
         rejected_add(name_model, failed)
-        log_('  %s: %s records refused by Odoo, left as is (%s)' % (name_model, len(failed), reason[:200]))
+        log_(("  %s: %s record ditolak Odoo, dibiarkan (%s)" if indonesian else '  %s: %s records refused by Odoo, left as is (%s)')
+             % (name_model, len(failed), reason[:200]))
     return count
 
 
@@ -384,11 +394,12 @@ def notification(message, cont=True, kind='info', sticky=False):
 
 
 action = {
-    'env': env, 'MODULE': MODULE, 'CONTEXT_DOCUMENT': CONTEXT_DOCUMENT, 'CONTEXT_DATA': CONTEXT_DATA,
+    'env': env, 'indonesian': indonesian, 'MODULE': MODULE, 'CONTEXT_DOCUMENT': CONTEXT_DOCUMENT, 'CONTEXT_DATA': CONTEXT_DATA,
     'TAX_ID_DUMMY': TAX_ID_DUMMY, 'SLIP_DUMMY': SLIP_DUMMY, 'CITY_DUMMY': CITY_DUMMY,
     'ZIPCODE_DUMMY': ZIPCODE_DUMMY, 'PHONE_DUMMY': PHONE_DUMMY,
     'status': status, 'inspect_db': inspect_db, 'inspect_step': inspect_step, 'uploader': uploader, 'exists_model': exists_model,
-    'exists_field': exists_field, 'ids_default': ids_default, 'ids_choice': ids_choice, 'ids_to_text': ids_to_text,
+    'exists_field': exists_field, 'ids_default': ids_default, 'ids_choice': ids_choice,
+    'domain_sample_contact': domain_sample_contact, 'ids_to_text': ids_to_text,
     'text_to_ids': text_to_ids, 'rand_start': rand_start, 'rand_int': rand_int, 'rand_sequence': rand_sequence,
     'amount_sample': amount_sample, 'write_log': log_, 'rejected_take': rejected_take,
     'rejected_add': rejected_add, 'attempt': attempt, 'remove': delete, 'remove_sequential': remove_sequential,

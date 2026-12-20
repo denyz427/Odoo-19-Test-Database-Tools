@@ -1,6 +1,6 @@
 {
     "name": "Wipe & Anonymize Test DB",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "images": ["static/description/cover.png"],
     "summary": "Wipe transactions on a neutralized test database, keep a small sample of products and contacts, anonymize personal data, then uninstall itself. Permanent",
     "category": "Administration",

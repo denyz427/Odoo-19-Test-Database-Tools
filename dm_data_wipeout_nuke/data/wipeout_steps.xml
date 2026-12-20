@@ -16,6 +16,7 @@
 # those entries, their payments, POS sessions and the products and contacts they use stay (shielded()).
 tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
 env = tools['env']
+indonesian = tools['indonesian']
 tools['inspect_step']()
 company_ = env['res.company'].with_context(active_test=False).search([])
 value = {}
@@ -26,9 +27,10 @@ if value:
     company_.write(value)
 if tools['exists_field']('res.company', 'hard_lock_date'):
     for c in company_.filtered('hard_lock_date'):
-        tools['write_log']('  %s: Hard Lock Date %s cannot be removed (Odoo rule); posted entries up to that date '
-                      'stay, and so do their payments & POS sessions and the products and contacts they use.'
-                      % (c.name, c.hard_lock_date))
+        tools['write_log'](("  %s: Hard Lock Date %s tidak bisa dihapus (aturan Odoo); jurnal terposting sampai tanggal itu tetap ada, begitu juga pembayaran & sesi POS-nya serta produk dan kontak yang dipakainya." if indonesian
+                            else '  %s: Hard Lock Date %s cannot be removed (Odoo rule); posted entries up to that date '
+                                 'stay, and so do their payments & POS sessions and the products and contacts they use.')
+                           % (c.name, c.hard_lock_date))
 action = {'done': True, 'amount': len(company_)}
 ]]></field>
     </record>
@@ -65,6 +67,7 @@ action = {'done': result is None, 'amount': result or 0}
 # are kept. Runs twice: at the start, and at the end to sweep messages created during the process.
 tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
 env = tools['env']
+indonesian = tools['indonesian']
 tools['inspect_step']()
 K = tools['CONTEXT_DOCUMENT']
 result = tools['remove_sequential']([('mail.activity', 2000), ('mail.scheduled.message', 500),
@@ -81,13 +84,14 @@ if result is None and tools['exists_model']('mail.message'):
         result, failed, reason = tools['remove'](message)
         if failed:
             tools['rejected_add']('mail.message', failed)
-            tools['write_log']('  mail.message: %s messages refused by Odoo, left as is (%s)' % (len(failed), reason[:200]))
+            tools['write_log'](("  mail.message: %s pesan ditolak Odoo, dibiarkan (%s)" if indonesian else '  mail.message: %s messages refused by Odoo, left as is (%s)')
+                               % (len(failed), reason[:200]))
 action = {'done': result is None, 'amount': result or 0}
 ]]></field>
     </record>
 
     <record id="action_wipeout_step_pos" model="ir.actions.server">
-        <field name="name">DM Data Wipeout: delete POS transactions &amp; DM Transaction Seal records</field>
+        <field name="name">DM Data Wipeout: delete POS transactions &amp; POS Transaction Seal records</field>
         <field name="model_id" ref="model_x_dm_wipeout_status"/>
         <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
         <field name="state">code</field>
@@ -150,21 +154,41 @@ action = {'done': result is None, 'amount': result or 0}
         <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
         <field name="state">code</field>
         <field name="code"><![CDATA[
-# Entries first (delete flag, no reset to draft: Odoo refuses that for hashed entries), then the payments in the
-# same transaction: Odoo refuses to save a payment with an outstanding account left without an entry.
 tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
 env = tools['env']
+indonesian = tools['indonesian']
 tools['inspect_step']()
 K = tools['CONTEXT_DOCUMENT']
+
+
+def purge(payment):
+    """Payments to draft by a field write (their entries are not reset: Odoo refuses that for hashed entries), then
+    their entries (delete flag), then the payments. Without the draft, deleting the entry of a confirmed payment with
+    an outstanding account recomputes its state and Odoo refuses it ("cannot be confirmed without having a journal
+    entry")."""
+    payment.filtered(lambda p: p.state not in ('draft', 'canceled')).write({'state': 'draft'})
+    payment.move_id.unlink()
+    payment.unlink()
+
+
 pay = env['account.payment'].with_context(**K).search(
     [('id', 'not in', tools['rejected_take']('account.payment'))], limit=200, order='id') \
     if tools['exists_model']('account.payment') else []
 if pay:
-    tools['remove'](pay.move_id.with_context(**K))
-    result, failed, reason = tools['remove'](pay.exists())
+    # Like tools['remove']: the whole batch at once, else one by one so a refused payment stays as it was.
+    failed = []
+    reason = ''
+    if tools['attempt'](purge, pay):
+        for p in pay.exists():
+            error = tools['attempt'](purge, p)
+            if error:
+                failed.append(p.id)
+                reason = reason or error
+    result = len(pay) - len(failed)
     if failed:
         tools['rejected_add']('account.payment', failed)
-        tools['write_log']('  account.payment: %s refused by Odoo, left as is (%s)' % (len(failed), reason[:200]))
+        tools['write_log'](("  account.payment: %s ditolak Odoo, dibiarkan (%s)" if indonesian else '  account.payment: %s refused by Odoo, left as is (%s)')
+                           % (len(failed), reason[:200]))
 else:
     result = tools['remove_sequential']([('account.batch.payment', 200), ('payment.transaction', 500),
                                      ('payment.token', 500)], K)
@@ -245,6 +269,7 @@ action = {'done': result is None, 'amount': result or 0}
 # flexible-consumption order 'done'. Work orders first: finished ones lock their order (restrict).
 tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
 env = tools['env']
+indonesian = tools['indonesian']
 tools['inspect_step']()
 K = tools['CONTEXT_DOCUMENT']
 result = tools['remove_sequential']([('mrp.unbuild', 200)], K)
@@ -259,7 +284,8 @@ for name_model, size in (('mrp.production', 100), ('stock.landed.cost', 200)):
             result, failed, reason = tools['remove'](recs)
             if failed:
                 tools['rejected_add'](name_model, failed)
-                tools['write_log']('  %s: %s refused by Odoo, left as is (%s)' % (name_model, len(failed), reason[:200]))
+                tools['write_log'](("  %s: %s ditolak Odoo, dibiarkan (%s)" if indonesian else '  %s: %s refused by Odoo, left as is (%s)')
+                                   % (name_model, len(failed), reason[:200]))
 if result is None:
     result = tools['remove_sequential']([('repair.order', 200)], K)
 if result is None and tools['exists_field']('purchase.requisition', 'requisition_type'):
@@ -323,6 +349,7 @@ action = {'done': result is None, 'amount': result or 0}
 # Next calls delete BoMs of products not kept, then templates per batch; the last call tidies dm_access_control's index.
 tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
 env = tools['env']
+indonesian = tools['indonesian']
 tools['inspect_step']()
 S = tools['status']()
 exists_product = tools['exists_model']('product.template')
@@ -364,9 +391,10 @@ elif S.x_position == 0:
         keep |= new
         protected += len(new)
     S.write({'x_save_product': tools['ids_to_text'](sorted(keep)), 'x_position': 1})
-    tools['write_log']('  Products: %s templates created by apps, %s templates picked in Choices per Field and %s '
-                  'templates still used by other data are kept, %s templates will be deleted.'
-                  % (len(default), len(choice), protected, len(candidate)))
+    tools['write_log'](("  Produk: %s templat bawaan aplikasi, %s templat Pilihan per Field, dan %s templat yang masih dipakai data lain ikut disimpan, %s templat akan dihapus." if indonesian
+                        else '  Products: %s templates created by apps, %s templates picked in Choices per Field and %s '
+                             'templates still used by other data are kept, %s templates will be deleted.')
+                       % (len(default), len(choice), protected, len(candidate)))
     action = {'done': False, 'amount': 0}
 else:
     # All BoMs first: a BoM locks its product (restrict) and its lines lock components in any batch.
@@ -395,8 +423,9 @@ else:
             stale |= env['x_dac_product_document'].search([('x_kind', '=', kind), ('x_product_tmpl_id', 'not in', used)])
         count, failed, reason = tools['remove'](stale)
         if count or failed:
-            tools['write_log']('  Products in documents index (dm_access_control): %s stale rows deleted%s.'
-                          % (count, (', %s refused (%s)' % (len(failed), reason[:200])) if failed else ''))
+            tools['write_log'](("  Indeks produk di dokumen (dm_access_control): %s baris basi dihapus%s." if indonesian
+                                else '  Products in documents index (dm_access_control): %s stale rows deleted%s.')
+                               % (count, ((", %s ditolak (%s)" if indonesian else ', %s refused (%s)') % (len(failed), reason[:200])) if failed else ''))
         action = {'done': True, 'amount': 0}
     elif not batch:
         action = {'done': True, 'amount': 0}
@@ -409,7 +438,8 @@ else:
         count, failed, reason = tools['remove'](batch.with_context(**tools['CONTEXT_DATA']))
         if failed:
             tools['rejected_add']('product.template', failed)
-            tools['write_log']('  Products: %s templates refused by Odoo, left as is (%s)' % (len(failed), reason[:200]))
+            tools['write_log'](("  Produk: %s templat ditolak Odoo, dibiarkan (%s)" if indonesian else '  Products: %s templates refused by Odoo, left as is (%s)')
+                               % (len(failed), reason[:200]))
         action = {'done': False, 'amount': count}
 ]]></field>
     </record>
@@ -423,6 +453,7 @@ else:
 # Same pattern as the products step.
 tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
 env = tools['env']
+indonesian = tools['indonesian']
 tools['inspect_step']()
 S = tools['status']()
 Contact = env['res.partner'].with_context(active_test=False)
@@ -442,8 +473,9 @@ if S.x_position == 0:
         keep |= new
         protected += len(new)
     S.write({'x_save_contact': tools['ids_to_text'](sorted(keep)), 'x_position': 1})
-    tools['write_log']('  Contacts: %s still used by other data are kept, %s will be deleted.'
-                  % (protected, len(candidate)))
+    tools['write_log'](("  Kontak: %s masih dipakai data lain ikut disimpan, %s akan dihapus." if indonesian
+                        else '  Contacts: %s still used by other data are kept, %s will be deleted.')
+                       % (protected, len(candidate)))
     action = {'done': False, 'amount': 0}
 else:
     skip = tools['text_to_ids'](S.x_save_contact) + tools['rejected_take']('res.partner')
@@ -454,7 +486,8 @@ else:
         count, failed, reason = tools['remove'](batch.with_context(**tools['CONTEXT_DATA']))
         if failed:
             tools['rejected_add']('res.partner', failed)
-            tools['write_log']('  Contacts: %s refused by Odoo, left as is (%s)' % (len(failed), reason[:200]))
+            tools['write_log'](("  Kontak: %s ditolak Odoo, dibiarkan (%s)" if indonesian else '  Contacts: %s refused by Odoo, left as is (%s)')
+                               % (len(failed), reason[:200]))
         action = {'done': False, 'amount': count}
 ]]></field>
     </record>
@@ -492,7 +525,7 @@ action = {'done': result is None, 'amount': result or 0}
     </record>
 
     <record id="action_wipeout_step_rand_contact" model="ir.actions.server">
-        <field name="name">DM Data Wipeout: anonymise all remaining contacts</field>
+        <field name="name">DM Data Wipeout: anonymize all remaining contacts</field>
         <field name="model_id" ref="model_x_dm_wipeout_status"/>
         <field name="group_ids" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
         <field name="state">code</field>
@@ -596,6 +629,7 @@ action = {'done': not acct, 'amount': len(acct)}
 # 2FA enforcement goes too: its code is sent by email, which is off on a test database.
 tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
 env = tools['env']
+indonesian = tools['indonesian']
 tools['inspect_step']()
 S = tools['status']()
 system = []  # Same list in action_wipeout_step_rand_contact: change both.
@@ -623,10 +657,12 @@ for u in users:
         if not error:
             continue
         login_kept.append(u.id)
-        tools['write_log']('  User %s: login, email & password not changed, refused (%s)' % (u.login, error[:200]))
+        tools['write_log'](("  User %s: login, email & sandi tidak diubah, ditolak (%s)" if indonesian else '  User %s: login, email & password not changed, refused (%s)')
+                           % (u.login, error[:200]))
     error = tools['attempt'](lambda: u.with_context(**tools['CONTEXT_DATA']).write(value))
     if error:
-        tools['write_log']('  User %s: name not changed, refused (%s)' % (u.login, error[:200]))
+        tools['write_log'](("  User %s: nama tidak diubah, ditolak (%s)" if indonesian else '  User %s: name not changed, refused (%s)')
+                           % (u.login, error[:200]))
 if restrict_repeat:
     param_long.write({'value': long_original})
 replaced = users.filtered(lambda u: u.id not in kept and u.id not in login_kept)
@@ -634,13 +670,15 @@ if replaced and tools['exists_field']('res.users', 'totp_enabled'):
     # Clear the secret like action_totp_disable does: that method asks for an interactive identity check.
     error = tools['attempt'](lambda: replaced.filtered('totp_enabled').write({'totp_secret': False}))
     if error:
-        tools['write_log']('  Two-factor authentication of users not switched off, refused (%s)' % error[:200])
+        tools['write_log'](("  Verifikasi dua langkah user tidak dimatikan, ditolak (%s)" if indonesian else '  Two-factor authentication of users not switched off, refused (%s)')
+                           % error[:200])
 if replaced:
     policy = env['ir.config_parameter'].search([('key', '=', 'auth_totp.policy')], limit=1)
     if policy:
         policy.unlink()
-        tools['write_log']('  Option "Enforce two-factor authentication" (Settings) switched off: otherwise users with '
-                      'password "0" are asked for a code by email, which is off on a test database.')
+        tools['write_log'](("  Opsi \"Paksakan autentikasi dua-faktor\" (Pengaturan) dimatikan: tanpa itu user bersandi \"0\" diminta kode lewat email, yang mati di database uji." if indonesian
+                            else '  Option "Enforce two-factor authentication" (Settings) switched off: otherwise users with '
+                                 'password "0" are asked for a code by email, which is off on a test database.'))
 if replaced and tools['exists_model']('auth.passkey.key'):
     tools['remove'](env['auth.passkey.key'].search([('create_uid', 'in', replaced.ids)]))
 if replaced:
@@ -654,7 +692,8 @@ for column in ('oauth_uid', 'oauth_provider_id', 'oauth_access_token'):
 if replaced and oauth:
     error = tools['attempt'](lambda: replaced.with_context(**tools['CONTEXT_DATA']).write(oauth))
     if error:
-        tools['write_log']('  Odoo.com (OAuth) login of users not removed, refused (%s)' % error[:200])
+        tools['write_log'](("  Login Odoo.com (OAuth) user tidak dilepas, ditolak (%s)" if indonesian else '  Odoo.com (OAuth) login of users not removed, refused (%s)')
+                           % error[:200])
 if users:
     S.write({'x_position': users[-1].id})
 action = {'done': not users, 'amount': len(users)}
@@ -695,7 +734,10 @@ if employee:
     if tools['exists_field']('hr.version', 'wage'):
         value_version['wage'] = SALARY_DUMMY
     if value_version:
-        env['hr.version'].with_context(**K).search([('employee_id', 'in', employee.ids)]).write(value_version)
+        version = env['hr.version'].with_context(**K).search([('employee_id', 'in', employee.ids)])
+        # wage is monetary: Odoo refuses one write over versions in different currencies (companies)
+        for group in version.grouped('currency_id').values():
+            group.write(value_version)
     state = tools['rand_start'](S.x_seed + 509 + employee[0].id)
     for e in employee:
         name = e.user_id.name if e.user_id else tools['name_dummy'](e.id + 509)
@@ -816,6 +858,7 @@ action = {'done': True, 'amount': len(company_)}
 # under Odoo's time limit. At the end dm_access_control's warehouse list repair runs once: its nightly cron is off.
 tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
 env = tools['env']
+indonesian = tools['indonesian']
 tools['inspect_step']()
 S = tools['status']()
 
@@ -872,8 +915,9 @@ if not product:
         # Needs the Settings group (also checked for the superuser), which OdooBot has.
         error = tools['attempt'](fix.with_user(env.ref('base.user_root')).run)
         if error:
-            tools['write_log']('  Product warehouse lists (dm_access_control) not completed, refused (%s). Run the '
-                          'maintenance of that module by hand.' % error[:200])
+            tools['write_log'](("  Daftar gudang produk (dm_access_control) tidak dilengkapi, ditolak (%s). Jalankan perawatan modul itu manual." if indonesian
+                                else '  Product warehouse lists (dm_access_control) not completed, refused (%s). Run the '
+                                     'maintenance of that module by hand.') % error[:200])
     action = {'done': True, 'amount': 0}
 else:
     bot = env.ref('base.user_root')
@@ -888,7 +932,8 @@ else:
                 failed += 1
                 reason = reason or error
         if failed:
-            tools['write_log']('  Random stock: %s products refused, skipped (%s)' % (failed, reason[:200]))
+            tools['write_log'](("  Stok acak: %s produk ditolak, dilewati (%s)" if indonesian else '  Random stock: %s products refused, skipped (%s)')
+                               % (failed, reason[:200]))
     S.write({'x_position': product[-1].id})
     action = {'done': False, 'amount': len(product)}
 ]]></field>
@@ -903,6 +948,7 @@ else:
 # Switching rules on also switches on the automation cron, which is off on a test database: set it back.
 tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
 env = tools['env']
+indonesian = tools['indonesian']
 tools['inspect_step']()
 ids = tools['text_to_ids'](tools['status']().x_automation)
 rule = env['base.automation'].with_context(active_test=False).browse(ids).exists() \
@@ -911,8 +957,9 @@ if rule:
     rule.write({'active': True})
 error = tools['cron_automation_revert']()
 if error:
-    tools['write_log']('  The automation rules scheduled action could not be set back to its original state (%s).'
-                  % error[:200])
+    tools['write_log'](("  Tugas terjadwal aturan otomatis tidak bisa dikembalikan ke keadaan awal (%s)." if indonesian
+                        else '  The automation rules scheduled action could not be set back to its original state (%s).')
+                       % error[:200])
 action = {'done': True, 'amount': len(rule)}
 ]]></field>
     </record>
@@ -927,6 +974,7 @@ action = {'done': True, 'amount': len(rule)}
 # secret-looking parameters are logged, never their values.
 tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
 env = tools['env']
+indonesian = tools['indonesian']
 tools['inspect_step']()
 TRAIT_SECRET = ('key', 'token', 'secret', 'password', 'passwd', 'api')
 key = []
@@ -942,8 +990,9 @@ template_sign = env['sign.template'].with_context(active_test=False).search_coun
     if tools['exists_model']('sign.template') else 0
 template_email = env['mail.template'].with_context(active_test=False).search_count([]) \
     if tools['exists_model']('mail.template') else 0
-tools['write_log']('CHECK MANUALLY: %s Sign templates, %s email templates, system parameters: %s'
-              % (template_sign, template_email, ', '.join(key) or '-'))
+tools['write_log'](("PERIKSA MANUAL: %s templat Sign, %s templat email, parameter sistem: %s" if indonesian
+                    else 'CHECK MANUALLY: %s Sign templates, %s email templates, system parameters: %s')
+                   % (template_sign, template_email, ', '.join(key) or '-'))
 action = {'done': True, 'amount': len(key)}
 ]]></field>
     </record>
@@ -958,6 +1007,7 @@ action = {'done': True, 'amount': len(key)}
 # never added as a "highest role".
 tools = env.ref('dm_data_wipeout_nuke.action_wipeout_library').run()
 env = tools['env']
+indonesian = tools['indonesian']
 tools['inspect_step']()
 user = tools['uploader']()
 LIMITER = 'dm_access_control'
@@ -999,11 +1049,13 @@ for column, info in env['res.users'].fields_get([], ['type']).items():
             value[column] = False
 error = tools['attempt'](lambda: user.write(value)) if value else ''
 if error:
-    tools['write_log']('  Uploader %s: roles not changed, refused (%s). Set them by hand in Settings > Users.'
-                  % (user.login, error[:200]))
+    tools['write_log'](("  Pengunggah %s: peran tidak diubah, ditolak (%s). Atur manual di Pengaturan > Pengguna." if indonesian
+                        else '  Uploader %s: roles not changed, refused (%s). Set them by hand in Settings > Users.')
+                       % (user.login, error[:200]))
 else:
-    tools['write_log']('  Uploader %s: %s administrator roles added, %s restricting groups removed.'
-                  % (user.login, len(add), len(detach)))
+    tools['write_log'](("  Pengunggah %s: %s peran administrator ditambahkan, %s grup pembatas dilepas." if indonesian
+                        else '  Uploader %s: %s administrator roles added, %s restricting groups removed.')
+                       % (user.login, len(add), len(detach)))
 action = {'done': True, 'amount': 0 if error else len(add) + len(detach)}
 ]]></field>
     </record>

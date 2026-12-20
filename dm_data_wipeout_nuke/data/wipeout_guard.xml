@@ -28,7 +28,7 @@ if 'test' not in address.lower() or not neutral:
         "- Database address: %s (must contain the word \"test\")\n"
         "- Database neutralized (a \"For testing purposes\" duplicate): %s\n\n"
         "No data was changed. If this module is already installed in this database, uninstall "
-        "it now.") % (address or ("(kosong)" if indonesian else '(empty)'), 'yes' if neutral else ("TIDAK" if indonesian else 'NO')))
+        "it now.") % (address or ("(kosong)" if indonesian else '(empty)'), ("ya" if indonesian else 'yes') if neutral else ("TIDAK" if indonesian else 'NO')))
 ]]></field>
     </record>
 

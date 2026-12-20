@@ -111,7 +111,7 @@ msgstr "DM Data Wipeout: hapus pembayaran pelanggan & vendor"
 
 #. module: dm_data_wipeout_nuke
 #: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_pos
-msgid "DM Data Wipeout: delete POS transactions & DM Transaction Seal records"
+msgid "DM Data Wipeout: delete POS transactions & POS Transaction Seal records"
 msgstr "DM Data Wipeout: hapus transaksi POS & catatan Segel Transaksi"
 
 #. module: dm_data_wipeout_nuke
@@ -126,7 +126,7 @@ msgstr "DM Data Wipeout: hapus RFQ & purchase order"
 
 #. module: dm_data_wipeout_nuke
 #: model:ir.actions.server,name:dm_data_wipeout_nuke.action_wipeout_step_rand_contact
-msgid "DM Data Wipeout: anonymise all remaining contacts"
+msgid "DM Data Wipeout: anonymize all remaining contacts"
 msgstr "DM Data Wipeout: samarkan semua kontak tersisa"
 
 #. module: dm_data_wipeout_nuke
@@ -173,6 +173,11 @@ msgstr "Aturan Otomatis Dijeda (ID)"
 #: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_cron_active
 msgid "Automation Rules Scheduled Action Active at Start"
 msgstr "Tugas Terjadwal Aturan Otomatis Aktif Saat Mulai"
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_dummy_lang
+msgid "Dummy Data Language"
+msgstr "Bahasa Data Dummy"
 
 #. module: dm_data_wipeout_nuke
 #: model:ir.model.fields,field_description:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_memo
@@ -236,13 +241,18 @@ msgstr "Jumlah record yang sudah diproses langkah saat ini (untuk catatan)."
 
 #. module: dm_data_wipeout_nuke
 #: model:ir.model.fields,help:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_automation
-msgid "Paused by the Start button and before every deletion/anonymisation step (rules that became active again mid-process), switched on again in the restore step, before the random stock."
+msgid "Paused by the Start button and before every deletion/anonymization step (rules that became active again mid-process), switched on again in the restore step, before the random stock."
 msgstr "Dijeda tombol Mulai dan sebelum setiap langkah penghapusan/penyamaran (aturan yang aktif lagi di tengah proses), diaktifkan lagi di langkah pulihkan, sebelum stok acak."
 
 #. module: dm_data_wipeout_nuke
 #: model:ir.model.fields,help:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_cron_active
 msgid "State of \"Automation Rules: check and execute\" before the automation rules are paused; set back in the restore step and at the end of the process (cron_automation_revert)."
 msgstr "Keadaan \"Automation Rules: check and execute\" sebelum aturan otomatis dijeda; dikembalikan di langkah pulihkan dan di akhir proses (cron_automation_revert)."
+
+#. module: dm_data_wipeout_nuke
+#: model:ir.model.fields,help:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_dummy_lang
+msgid "Language of the user who pressed Start: Indonesian gives Indonesian-style dummy data, any other language English-style, for the whole run."
+msgstr "Bahasa user yang menekan Mulai: bahasa Indonesia menghasilkan data dummy bergaya Indonesia, bahasa lain bergaya Inggris, untuk seluruh proses."
 
 #. module: dm_data_wipeout_nuke
 #: model:ir.model.fields,help:dm_data_wipeout_nuke.field_x_dm_wipeout_status__x_position
@@ -286,7 +296,7 @@ msgstr "Mulai Hapus Data"
 
 #. module: dm_data_wipeout_nuke
 #: model_terms:ir.ui.view,arch_db:dm_data_wipeout_nuke.view_wipeout_status_form
-msgid "PERMANENTLY DELETE data in this test database: all transactions and history, 99.5% of products, 95% of contacts, then anonymise personal data and uninstall this module. The process cannot be undone. Continue?"
+msgid "PERMANENTLY DELETE data in this test database: all transactions and history, 99.5% of products, 95% of contacts, then anonymize personal data and uninstall this module. The process cannot be undone. Continue?"
 msgstr "HAPUS PERMANEN data di database uji ini: semua transaksi dan riwayat, 99,5% produk, 95% kontak, lalu menyamarkan data pribadi dan mencopot modul ini. Proses tidak bisa dibatalkan. Lanjutkan?"
 
 #. module: dm_data_wipeout_nuke

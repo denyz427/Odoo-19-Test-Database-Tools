@@ -30,12 +30,12 @@
             everything that remaining data still uses. Files attached in the chatter of the remaining records are deleted,
             except those of products, Documents, Knowledge, Sign templates, surveys, email templates and a few similar records.</li>
         <li>It makes personal data anonymous. Contact names, streets and cities are shuffled between contacts, phone
-            digits are randomised, emails become <code>contact&lt;id&gt;@example.com</code> and tax IDs a dummy number.
+            digits are randomized, emails become <code>contact&lt;id&gt;@example.com</code> and tax IDs a dummy number.
             Bank accounts, user and employee data, the company address and logo, and POS receipt
             headers and footers are replaced or emptied. Every employee gets the same dummy salary.</li>
         <li>The dummy names, address, phone and tax ID are plainly made up, for example &quot;1 Example Street&quot;
-            and &quot;Example City&quot;. When the user who runs it has Indonesian as language, they take an Indonesian
-            form instead (a 16-digit NPWP number and Indonesian names).</li>
+            and &quot;Example City&quot;. When the user who presses Start has Indonesian as language, the whole run uses
+            an Indonesian form instead (a 16-digit NPWP number and Indonesian names).</li>
         <li>Other users get the login <code>user&lt;id&gt;@example.com</code> and the password <code>0</code>. The user
             who imported the module and the user who runs it keep their own login and password.</li>
         <li>Each remaining storable product gets a random stock of 0 to 100 per warehouse. Tracked products get lots or
@@ -70,8 +70,9 @@
             <tr><td>Odoo apps it depends on</td><td>None beyond the Odoo base. Every other app is used only when it is installed.</td></tr>
             <tr><td>Other modules of this author</td><td>Handles their data when installed: POS Transaction Seal (<code>dm_transaction_seal</code>),
                 User Access Control (<code>dm_access_control</code>), POS Receipt Layout (<code>dm_receipt</code>),
-                Op. Type Warehouse Audit (<code>dm_operation_type_warehouse_audit</code>) and
-                Dot Matrix Invoice Print (<code>dm_invoice_do_format</code>).</td></tr>
+                Op. Type Warehouse Audit (<code>dm_operation_type_warehouse_audit</code>),
+                Dot Matrix Invoice Print (<code>dm_invoice_do_format</code>) and
+                Purchase Tax by Vendor (<code>dm_vat_pkp</code>).</td></tr>
             <tr><td>Anything outside Odoo</td><td>Nothing</td></tr>
             <tr><td>Odoo Online</td><td>Yes: an importable data module (no Python files)</td></tr>
         </tbody>
@@ -95,8 +96,8 @@
     </ul>
 
     <h2>Languages</h2>
-    <p>English. Users whose Odoo language is Indonesian see the dialog, preview and messages in Indonesian. The step
-        titles in the progress messages are in English for everybody.</p>
+    <p>English. Users whose Odoo language is Indonesian see the dialog, preview and progress messages in Indonesian.
+        Each process note is written in the language of the user running the process at that moment.</p>
 
     <h2>Questions and answers</h2>
     <dl>

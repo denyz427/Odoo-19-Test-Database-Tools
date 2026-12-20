@@ -12,7 +12,7 @@
                 <footer>
                     <button name="%(dm_data_wipeout_nuke.action_wipeout_start)d" type="action"
                             string="Start Deleting Data" class="btn-danger" invisible="x_running"
-                            confirm="PERMANENTLY DELETE data in this test database: all transactions and history, 99.5% of products, 95% of contacts, then anonymise personal data and uninstall this module. The process cannot be undone. Continue?"/>
+                            confirm="PERMANENTLY DELETE data in this test database: all transactions and history, 99.5% of products, 95% of contacts, then anonymize personal data and uninstall this module. The process cannot be undone. Continue?"/>
                     <button name="%(dm_data_wipeout_nuke.action_wipeout_execute)d" type="action"
                             string="Continue" class="btn-primary" invisible="not x_running"/>
                     <button string="Close" special="cancel"/>

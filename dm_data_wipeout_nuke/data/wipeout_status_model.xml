@@ -46,6 +46,13 @@
         <field name="field_description">Random Seed</field>
         <field name="ttype">integer</field>
     </record>
+    <record id="field_x_dm_wipeout_status__x_dummy_lang" model="ir.model.fields">
+        <field name="model_id" ref="model_x_dm_wipeout_status"/>
+        <field name="name">x_dummy_lang</field>
+        <field name="field_description">Dummy Data Language</field>
+        <field name="help">Language of the user who pressed Start: Indonesian gives Indonesian-style dummy data, any other language English-style, for the whole run.</field>
+        <field name="ttype">char</field>
+    </record>
     <record id="field_x_dm_wipeout_status__x_save_product" model="ir.model.fields">
         <field name="model_id" ref="model_x_dm_wipeout_status"/>
         <field name="name">x_save_product</field>
@@ -71,7 +78,7 @@
         <field name="model_id" ref="model_x_dm_wipeout_status"/>
         <field name="name">x_automation</field>
         <field name="field_description">Paused Automation Rules (IDs)</field>
-        <field name="help">Paused by the Start button and before every deletion/anonymisation step (rules that became active again mid-process), switched on again in the restore step, before the random stock.</field>
+        <field name="help">Paused by the Start button and before every deletion/anonymization step (rules that became active again mid-process), switched on again in the restore step, before the random stock.</field>
         <field name="ttype">text</field>
     </record>
     <record id="field_x_dm_wipeout_status__x_cron_active" model="ir.model.fields">
